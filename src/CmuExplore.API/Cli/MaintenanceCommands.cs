@@ -18,8 +18,22 @@ public static class MaintenanceCommands
 
     public static bool IsCommand(string[] args) => args.Length > 0 && Names.Contains(args[0], StringComparer.OrdinalIgnoreCase);
 
-    /// <returns>The process exit code.</returns>
+    /// <returns>The process exit code: 0 done, 1 failed (with the reason written), 2 wrong usage.</returns>
     public static async Task<int> RunAsync(IServiceProvider services, string[] args, TextWriter output)
+    {
+        try
+        {
+            return await RunCommandAsync(services, args, output);
+        }
+        catch (Exception ex)
+        {
+            // A clean exit with the cause (unhandled, the Alpine image would crash with exit code 139).
+            await output.WriteLineAsync($"{args[0]} failed. {StartupFailure.Explain(ex)}");
+            return 1;
+        }
+    }
+
+    private static async Task<int> RunCommandAsync(IServiceProvider services, string[] args, TextWriter output)
     {
         switch (args[0].ToLowerInvariant())
         {
