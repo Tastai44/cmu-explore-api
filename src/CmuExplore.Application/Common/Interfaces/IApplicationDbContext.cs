@@ -19,4 +19,7 @@ public interface IApplicationDbContext
     DbSet<StoredFile> Files { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Tracked entities, e.g. to forget a failed insert before reloading (UserService.EnsureProfileAsync).</summary>
+    Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker ChangeTracker { get; }
 }

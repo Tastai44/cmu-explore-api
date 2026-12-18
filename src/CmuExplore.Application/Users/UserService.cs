@@ -23,28 +23,46 @@ public sealed class UserService(IApplicationDbContext db, ICurrentUser currentUs
     public async Task<EnsureProfileResult> EnsureProfileAsync(EnsureProfileRequest request, CancellationToken cancellationToken)
     {
         var userId = currentUser.RequireUserId();
-        var user = await db.Users
+        var user = await LoadAsync(userId, cancellationToken);
+        if (user is not null)
+            return await ActivateAsync(user, created: false, cancellationToken);
+
+        var email = currentUser.Email;
+        if (string.IsNullOrWhiteSpace(email))
+            throw new UnauthorizedException("The sign-in token has no email address.");
+
+        var (firstName, lastName) = Names(request, email);
+        user = User.Create(userId, email, firstName, lastName, clock.GetUtcNow().UtcDateTime);
+        user.UpdateProfile("", firstName, lastName, DefaultFaculty, "", "", "");
+        user.SetPhotos(DefaultPhoto, DefaultPhoto);
+        db.Users.Add(user);
+        try
+        {
+            return await ActivateAsync(user, created: true, cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // At first sign-in the browser often sends several PUT /users/me at once: another one created the
+            // profile first. Anything else (e.g. the email belongs to another account) still fails as a conflict.
+            db.ChangeTracker.Clear();
+            var existing = await LoadAsync(userId, cancellationToken);
+            if (existing is null)
+                throw;
+            return await ActivateAsync(existing, created: false, cancellationToken);
+        }
+    }
+
+    private Task<User?> LoadAsync(string userId, CancellationToken cancellationToken) =>
+        db.Users
             .Include(u => u.Friendships)
             .Include(u => u.SavedPosts)
             .SingleOrDefaultAsync(u => u.Id == userId, cancellationToken);
 
-        var created = user is null;
-        if (user is null)
-        {
-            var email = currentUser.Email;
-            if (string.IsNullOrWhiteSpace(email))
-                throw new UnauthorizedException("The sign-in token has no email address.");
-
-            var (firstName, lastName) = Names(request, email);
-            user = User.Create(userId, email, firstName, lastName, clock.GetUtcNow().UtcDateTime);
-            user.UpdateProfile("", firstName, lastName, DefaultFaculty, "", "", "");
-            user.SetPhotos(DefaultPhoto, DefaultPhoto);
-            db.Users.Add(user);
-        }
-
+    private async Task<EnsureProfileResult> ActivateAsync(User user, bool created, CancellationToken cancellationToken)
+    {
         user.SetActive(true);
         await db.SaveChangesAsync(cancellationToken);
-        return new EnsureProfileResult(user.ToDto(userId, viewerIsAdmin: false), created);
+        return new EnsureProfileResult(user.ToDto(user.Id, viewerIsAdmin: false), created);
     }
 
     /// <summary>Request names, then the provider's given/family names, then its full name, then the email prefix.</summary>

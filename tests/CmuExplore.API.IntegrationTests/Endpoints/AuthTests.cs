@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using CmuExplore.API.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.Security.Cryptography;
 
@@ -135,6 +136,25 @@ public class AuthTests(PostgresApiFactory factory)
         Assert.Equal(expected, response.StatusCode);
     }
 
+
+    [Fact]
+    public async Task EnsureProfile_SentSeveralTimesAtOnce_CreatesOneProfile_AndEveryCallSucceeds()
+    {
+        // At first sign-in the browser sends several PUT /users/me together (one per auth event).
+        var userId = TestData.Id("race");
+        var clients = Enumerable.Range(0, 24).Select(_ => factory.CreateClientFor(userId, $"{userId}@example.com")).ToList();
+        using var start = new SemaphoreSlim(0);
+
+        var requests = clients.Select(async c => { await start.WaitAsync(); return await c.PutAsync("/api/users/me", null); }).ToList();
+        start.Release(clients.Count);
+        var responses = await Task.WhenAll(requests);
+
+        Assert.All(responses, r => Assert.True(r.StatusCode is HttpStatusCode.OK or HttpStatusCode.Created, $"got {(int)r.StatusCode}"));
+        Assert.Equal(1, responses.Count(r => r.StatusCode == HttpStatusCode.Created));
+        await using var db = factory.CreateDbContext();
+        Assert.Equal(1, await db.Users.CountAsync(u => u.Id == userId));
+        clients.ForEach(c => c.Dispose());
+    }
     [Fact]
     public async Task DevToken_InDevelopment_SignsInASeededAccount()
     {
