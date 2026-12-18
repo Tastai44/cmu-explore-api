@@ -155,6 +155,32 @@ public class AuthTests(PostgresApiFactory factory)
     }
 
     [Fact]
+    public async Task DevToken_ForANewDemoAccount_UsesItsUid_SoTheProfileCanBeCreated()
+    {
+        using var dev = factory.WithWebHostBuilder(b => b.UseEnvironment("Development"));
+        using var client = dev.CreateClient();
+        var uid = TestData.Id("demo");
+        var email = $"{uid}@example.com";
+
+        var session = await (await client.PostJsonAsync("/api/dev/token", new { email, uid })).ReadJsonAsync(HttpStatusCode.OK);
+        Assert.Equal(uid, session.GetProperty("user").GetProperty("uid").GetString());
+        PostgresApiFactory.WithToken(client, session.GetProperty("accessToken").GetString()!);
+        var me = await (await client.PutJsonAsync("/api/users/me", new { firstName = "Demo", lastName = "Person" }))
+            .ReadJsonAsync(HttpStatusCode.Created);
+        Assert.Equal(uid, me.GetProperty("uid").GetString());
+
+        using var other = dev.CreateClient();
+        // A known email keeps its own id, whatever uid is sent.
+        var alice = await (await other.PostJsonAsync("/api/dev/token", new { email = "alice@example.com", uid })).ReadJsonAsync(HttpStatusCode.OK);
+        Assert.Equal("seed-alice", alice.GetProperty("user").GetProperty("uid").GetString());
+        // An id already taken by another email is refused.
+        await (await other.PostJsonAsync("/api/dev/token", new { email = "someone.else@example.com", uid = "seed-bob" }))
+            .ReadProblemAsync(HttpStatusCode.Conflict);
+        await (await other.PostJsonAsync("/api/dev/token", new { email = "x@example.com", uid = "not valid!" }))
+            .ReadProblemAsync(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task DevToken_DoesNotExistOutsideDevelopment()
     {
         using var client = factory.CreateClientFor("seed-alice"); // signed in, so a missing route is a 404

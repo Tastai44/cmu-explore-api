@@ -6,7 +6,7 @@ repo), so the frontend can switch from its temporary in-browser store to this AP
 
 The plan, the data model, the routes and the build phases are in [BACKEND_PLAN.md](BACKEND_PLAN.md).
 
-> **Status: phases 0-5 and the server side of 7 (live updates).** The API migrates and seeds PostgreSQL in development, validates Supabase tokens,
+> **Status: phases 0-6 and the server side of 7 (live updates).** The frontend (branch `feature/http-data-api`) talks to it when `VITE_API_URL` is set. The API migrates and seeds PostgreSQL in development, validates Supabase tokens,
 > has a dev-only sign-in for the demo accounts, serves every read and write route with its authorization rules, and
 > stores images (local folder or Docker volume) and pushes "table changed" events over SignalR.
 
@@ -70,7 +70,7 @@ dotnet test     # the integration tests start their own PostgreSQL container, so
 |---|---|---|
 | `GET /health` | public | `200 Healthy` when the API is up and PostgreSQL answers, `503 Unhealthy` otherwise |
 | `GET /swagger`, `GET /openapi/v1.json` | public | Swagger UI and the OpenAPI document, **Development only** |
-| `POST /api/dev/token` `{ email }` | public | **Development only.** A 60-minute bearer token for an existing account (e.g. `alice@example.com`) |
+| `POST /api/dev/token` `{ email, uid? }` | public | **Development only.** A 60-minute bearer token for an existing account (e.g. `alice@example.com`); for an unknown email, `uid` names the new account (then `PUT /api/users/me` creates it) |
 | `PUT /api/users/me` `{ firstName?, lastName? }` | token | Creates the caller's profile on first sign-in (201) or returns it (200); marks them active |
 
 Read routes (all need a token; the caller only gets what they may see, see BACKEND_PLAN.md §8):

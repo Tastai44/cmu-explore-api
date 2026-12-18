@@ -1,6 +1,6 @@
 # CMU Explore API: backend plan
 
-Status: **agreed; being built phase by phase.** Phases 0-5 and the server side of phase 7 are done; phase 6 (and the frontend half of 7) need the frontend repo, phase 8 has its own plan. Changes made while building are marked "As built".
+Status: **agreed; being built phase by phase.** Phases 0-6 and the server side of phase 7 are done (phase 6 is in the frontend repo, branch `feature/http-data-api`); the frontend half of 7 (SignalR instead of polling) is open, and phase 8 has its own plan. Changes made while building are marked "As built".
 
 The frontend (`project_end_cmu_community`) already talks to its data through one contract, `DataApi` in
 `src/data/api.ts`. Today a temporary IndexedDB store in the browser implements it. This repo builds the real server
@@ -107,8 +107,9 @@ docker compose up -d --build         # database + API on http://localhost:8080
 - One JWT bearer scheme trusts the Supabase issuer (keys from its JWKS endpoint, refreshed when a token names an
   unknown key, plus the legacy HS256 secret if set) and, in Development only, the `cmu-explore-dev` issuer.
 - `POST /api/dev/token { email }` signs a 60-minute token for an account that already exists (e.g. a seeded one);
-  an unknown email is 404. Demo sign-up of *new* local accounts, and the demo "Google" account, therefore need a
-  decision in phase 6 (create them on the fly in Development, or seed them).
+  an unknown email is 404 unless the request also sends `uid` (as built, phase 6): then the token is for that id, so a
+  demo account the server doesn't know (a new sign-up, the demo "Google" account) can call `PUT /api/users/me` and get a
+  profile, as after a Supabase sign-up. A `uid` already used by another email is 409.
 - Every endpoint requires a signed-in user unless marked anonymous (`/health`, `/api/dev/token`, Swagger).
   An anonymous request to a route that does not exist gets 401, not 404, so routes are not revealed to strangers.
 - `PUT /api/users/me` returns 201 when it creates the profile and 200 afterwards. Names come from the optional body
@@ -320,6 +321,23 @@ Conventions:
 3. `AuthProvider`: `ensureProfile()` calls `PUT /users/me`. Demo auth gets its token from `/dev/token` (if option A).
 4. `.env.example`: add `VITE_API_URL`. Update `CODEBASE_MAP.md`.
 5. Re-run the Phase 7 QA pass against the real API.
+
+**As built (phase 6, frontend repo, branch `feature/http-data-api`):**
+- `src/data/http/` implements `DataApi`; `src/data/index.ts` uses it when `VITE_API_URL` is set (e.g. `http://localhost:8080/api`).
+  `initData()` does nothing in that mode.
+- The token comes from `AuthService.getAccessToken()` (new): Supabase's session `access_token`, or, with demo auth,
+  `POST /api/dev/token {email, uid}` (cached until a minute before expiry). `ensureProfile` is `PUT /api/users/me`.
+- `watch*` polls (5 s, while the tab is visible, and right after this tab's own writes); identical watches share one poll.
+  SignalR (`/api/hubs/changes`) is not used by the frontend yet.
+- The UI often sends whole documents to `update`. The client sends only the editable fields that changed, and turns list
+  changes into sub-route calls: likes/interests, `PUT /posts/{id}/comments`, and removed shares/reports into
+  `DELETE …/shares/{id}` / `…/reports/{id}` (the `id` the API returns on each share and report entry; the frontend's
+  `ShareUser`, `PostReport` and `EventReport` types gained an optional `id`). EditGroup's loop that copies a new group name
+  into posts sends nothing, because the API derives `groupName`.
+- Not offered over HTTP (the method rejects): deleting a user, a conversation or a chat notification; the UI doesn't call them.
+- Upload names are made URL-safe in the frontend (`removeSpacesBetweenWords`), so they pass `StoredFile.IsValidName`.
+- Checked in a browser against the compose API: feed, profile and sidebar load; create post, comment, like, unlike work, and a
+  server-side delete shows up on the next poll.
 
 ---
 
