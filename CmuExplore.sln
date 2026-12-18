@@ -19,6 +19,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CmuExplore.API.IntegrationT
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CmuExplore.Application.Tests", "tests\CmuExplore.Application.Tests\CmuExplore.Application.Tests.csproj", "{CC319128-A7E1-4078-934B-07F6875794B1}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CmuExplore.Domain.Tests", "tests\CmuExplore.Domain.Tests\CmuExplore.Domain.Tests.csproj", "{1D369290-3AD1-4BD2-B348-966894B63E1E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -101,6 +103,18 @@ Global
 		{CC319128-A7E1-4078-934B-07F6875794B1}.Release|x64.Build.0 = Release|Any CPU
 		{CC319128-A7E1-4078-934B-07F6875794B1}.Release|x86.ActiveCfg = Release|Any CPU
 		{CC319128-A7E1-4078-934B-07F6875794B1}.Release|x86.Build.0 = Release|Any CPU
+		{1D369290-3AD1-4BD2-B348-966894B63E1E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1D369290-3AD1-4BD2-B348-966894B63E1E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1D369290-3AD1-4BD2-B348-966894B63E1E}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{1D369290-3AD1-4BD2-B348-966894B63E1E}.Debug|x64.Build.0 = Debug|Any CPU
+		{1D369290-3AD1-4BD2-B348-966894B63E1E}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{1D369290-3AD1-4BD2-B348-966894B63E1E}.Debug|x86.Build.0 = Debug|Any CPU
+		{1D369290-3AD1-4BD2-B348-966894B63E1E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1D369290-3AD1-4BD2-B348-966894B63E1E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1D369290-3AD1-4BD2-B348-966894B63E1E}.Release|x64.ActiveCfg = Release|Any CPU
+		{1D369290-3AD1-4BD2-B348-966894B63E1E}.Release|x64.Build.0 = Release|Any CPU
+		{1D369290-3AD1-4BD2-B348-966894B63E1E}.Release|x86.ActiveCfg = Release|Any CPU
+		{1D369290-3AD1-4BD2-B348-966894B63E1E}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -112,5 +126,6 @@ Global
 		{62D9A18C-33BC-4AA8-9440-1816994B725B} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{DE1A2BC2-5676-49D6-879D-D5DCEF1443EB} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{CC319128-A7E1-4078-934B-07F6875794B1} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{1D369290-3AD1-4BD2-B348-966894B63E1E} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

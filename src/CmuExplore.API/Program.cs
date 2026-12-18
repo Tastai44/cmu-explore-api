@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using CmuExplore.API.Infrastructure;
 using CmuExplore.Application;
 using CmuExplore.Infrastructure;
+using CmuExplore.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -20,6 +21,20 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
+
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    await app.Services.MigrateDatabaseAsync();
+}
+
+// The sample data (demo accounts, including an admin) must never reach a real deployment.
+if (app.Configuration.GetValue<bool>("Database:SeedOnStartup"))
+{
+    if (app.Environment.IsProduction())
+        app.Logger.LogWarning("Database:SeedOnStartup is ignored in Production.");
+    else
+        await app.Services.SeedDevelopmentDataAsync();
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages(); // Empty 4xx/5xx responses (unknown route, 405 …) get problem details bodies.

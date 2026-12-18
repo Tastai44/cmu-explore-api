@@ -6,8 +6,8 @@ repo), so the frontend can switch from its temporary in-browser store to this AP
 
 The plan, the data model, the routes and the build phases are in [BACKEND_PLAN.md](BACKEND_PLAN.md).
 
-> **Status: phase 0 (scaffold).** The API starts, checks its database, and has the shared setup (errors, CORS,
-> OpenAPI). It has no resource endpoints yet.
+> **Status: phase 1 (database).** The API starts, migrates and seeds PostgreSQL in development, and has the shared
+> setup (errors, CORS, OpenAPI). Resource endpoints come in phases 2-5.
 
 ## Requirements
 
@@ -23,7 +23,7 @@ docker compose up -d --build
 curl http://localhost:8080/health     # -> Healthy
 ```
 
-- API: http://localhost:8080 (Swagger UI at http://localhost:8080/swagger)
+- API: http://localhost:8080 (resource routes under `/api`; Swagger UI at http://localhost:8080/swagger)
 - PostgreSQL: `localhost:5433`, database/user `cmu_explore`, password `cmu_explore_dev` (dev-only)
 
 **API from source, database in Docker** (for debugging):
@@ -40,8 +40,21 @@ dotnet run --project src/CmuExplore.API   # http://localhost:5080, Swagger UI at
 
 ```sh
 docker compose down        # keeps the database volume
-docker compose down -v     # also deletes the database volume
+docker compose down -v     # also deletes the database volume (the next start migrates and seeds it again)
 ```
+
+## Database
+
+- **Migrations** run on startup when `Database__MigrateOnStartup=true` (Development and the compose stack).
+  Elsewhere, apply them with `dotnet ef database update` (run `dotnet tool restore` first; see CLAUDE.md for the
+  full commands).
+- **Seed data:** when `Database__SeedOnStartup=true` and the database has no users, the API loads the frontend's
+  sample data (`src/data/local/seed.ts`) with the same ids: 4 users (`seed-alice`, `seed-bob`, `seed-chai`,
+  `seed-admin`), 5 posts, 1 event, 1 group, a direct chat, a group chat and 1 notification. The seed never runs in
+  Production. The sample images come with file storage in phase 5.
+- The schema is in `src/CmuExplore.Infrastructure/Persistence`; BACKEND_PLAN.md §6 describes it. Deletes cascade in
+  the database (a post takes its likes, comments, shares, reports, saves and notifications with it; a group takes its
+  posts, members, chat and chat notifications).
 
 ## Build and test
 
@@ -57,8 +70,8 @@ dotnet test     # the integration tests start their own PostgreSQL container, so
 | `GET /health` | public | `200 Healthy` when the API is up and PostgreSQL answers, `503 Unhealthy` otherwise |
 | `GET /swagger`, `GET /openapi/v1.json` | public | Swagger UI and the OpenAPI document, **Development only** |
 
-The resource routes (users, posts, events, groups, chats, notifications, files) come in later phases; see
-BACKEND_PLAN.md §7.
+The resource routes (users, posts, events, groups, chats, notifications, files) come in later phases, under
+`/api`; see BACKEND_PLAN.md §7.
 
 ## Configuration
 
@@ -71,6 +84,8 @@ nothing secret is committed. The only credentials in the repo are the local dev-
 | `ASPNETCORE_ENVIRONMENT` | `Production` (image), `Development` (compose, `dotnet run`) | Development turns on Swagger UI |
 | `ConnectionStrings__CmuExploreDb` | dev-only local value | PostgreSQL connection string |
 | `Cors__AllowedOrigins__0` (`__1` …) | `http://localhost:5173` | Browser origins allowed to call the API |
+| `Database__MigrateOnStartup` | `false` (`true` in Development and compose) | Apply pending migrations at startup |
+| `Database__SeedOnStartup` | `false` (`true` in Development and compose) | Load the sample data into an empty database (ignored in Production) |
 
 ## Errors
 
@@ -86,6 +101,7 @@ src/
   CmuExplore.Infrastructure/  EF Core DbContext, migrations, seed, file storage
   CmuExplore.API/             controllers, error handling, CORS, OpenAPI, health check
 tests/
-  CmuExplore.Application.Tests/       unit tests
-  CmuExplore.API.IntegrationTests/    WebApplicationFactory + Testcontainers PostgreSQL
+  CmuExplore.Domain.Tests/            entity rules
+  CmuExplore.Application.Tests/       use-case unit tests
+  CmuExplore.API.IntegrationTests/    WebApplicationFactory + Testcontainers PostgreSQL (migrations, seed, cascades)
 ```

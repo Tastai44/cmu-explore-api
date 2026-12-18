@@ -1,7 +1,9 @@
 using CmuExplore.Infrastructure.Persistence;
+using CmuExplore.Infrastructure.Persistence.Seed;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace CmuExplore.Infrastructure;
 
@@ -24,11 +26,16 @@ public static class DependencyInjection
             {
                 npgsql.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName);
                 npgsql.EnableRetryOnFailure();
+                // Aggregates load several child collections; split queries avoid a cartesian join.
+                npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
             })
             .UseSnakeCaseNamingConvention());
 
         services.AddHealthChecks()
             .AddDbContextCheck<ApplicationDbContext>("database", tags: [HealthCheckTag]);
+
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<DevelopmentSeeder>();
 
         return services;
     }

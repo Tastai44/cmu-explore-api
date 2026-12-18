@@ -1,6 +1,6 @@
 # CMU Explore API: backend plan
 
-Status: **draft for review.** Nothing is built yet.
+Status: **agreed; being built phase by phase.** Phases 0-1 are done. Changes made while building are marked "As built".
 
 The frontend (`project_end_cmu_community`) already talks to its data through one contract, `DataApi` in
 `src/data/api.ts`. Today a temporary IndexedDB store in the browser implements it. This repo builds the real server
@@ -122,16 +122,16 @@ shape of the frontend interfaces**, so `src/interface/*` doesn't change.
 | `post_shares` | `id`, `post_id`, `share_by`, `share_to`, `status`, `created_at` | `Post.shareUsers` |
 | `post_reports` | `id`, `post_id`, `reporter_id`, reason, `created_at` | `Post.reportPost` |
 | `post_participants` | (`post_id`, `user_id`) | `Post.participants` |
-| `events` (+ `event_interests`, `event_shares`, `event_reports`, `event_participants`) | same pattern; start/end as `timestamptz` plus the original date/time strings | `EventPost` |
+| `events` (+ `event_interests`, `event_shares`, `event_reports`, `event_participants`) | same pattern; start/end as `date` + `time` columns (**as built**: the frontend sends `YYYY-MM-DD` and `HH:mm`, so this is lossless and sortable) | `EventPost` |
 | `groups` + `group_members` | `id`, name, `host_id`, status, details, cover_photo, `created_at` | `IGroup` |
 | `conversations` | `id`, `kind` (direct/group), `group_id?`, `created_at`, `updated_at` | `Message`, `GroupMessage` |
 | `conversation_participants` | (`conversation_id`, `user_id`) | `participants` |
 | `messages` | `id`, `conversation_id`, `sender_id`, `receiver_id?`, text, emoji, `photos text[]`, `created_at` | `content[]` |
-| `notifications` | `id`, `content_id`, `content_type` (post/event), `action_message`, `action_by`, `action_to?`, `status`, **`source_id?`** (the comment/share/like id), `created_at` | `INoti` |
+| `notifications` | `id`, **as built: `post_id?` and `event_id?`** (real foreign keys, exactly one set; `contentId` in the JSON is whichever is set), `action_message`, `action_by`, `action_to?`, `status`, **`source_id?`** (the comment/share/like id), `created_at` | `INoti` |
 | `notification_recipients` | (`notification_id`, `user_id`), `is_read` | `INoti.receiverId[]` + `isRead` |
 | `message_notifications` | unique (`sender_id`, `receiver_id`), conversation, last message, `is_read` | `IMessageNoti` |
 | `group_message_notifications` | unique (`sender_id`, `group_id`) + recipients | `IGroupMessageNoti` |
-| `files` | `name` (PK), content type, size, `storage_key`, `uploaded_by`, `created_at` | `files` store |
+| `files` | `name` (PK), content type, size, `storage_key`, `uploaded_by`, `created_at` | `files` store (built in phase 5, with the seed images) |
 
 Notes:
 - **Deletes cascade in the database:**
@@ -140,6 +140,19 @@ Notes:
   - this matches what the browser store does by hand today
 - **`source_id` on notifications** properly fixes the comment/share issue we fixed with a time-matching heuristic. Deleting a comment deletes exactly the notifications created from it.
 - **Read state per recipient:** today one `isRead` flag is shared by everyone a notification went to. Per-recipient rows fix that. The API returns `isRead` for the signed-in user.
+- **As built (phase 1):**
+  - Timestamp columns are named `created_at_utc` / `updated_at_utc` (UTC `timestamptz`).
+  - Deleting a user who still owns content (posts, events, groups, comments, messages, notifications) is refused
+    (`ON DELETE RESTRICT`); rows that only link a user (likes, friendships, memberships, recipients …) cascade.
+    No route deletes users today.
+  - `post_shares.share_to` / `event_shares.share_to` are plain text, not foreign keys: the frontend puts a user id,
+    a group id (status "Group") or "" there.
+  - `source_id` is a plain indexed column (comments and shares live in different tables). Deleting a comment
+    removes its notifications in the same transaction (phase 4), not by a database cascade.
+  - Group message notifications keep read state per recipient (`group_message_notification_recipients`).
+  - Messages have a `bigint` identity id that keeps `content[]` in order; group-chat messages have no receiver
+    (the JSON puts the group id back).
+  - A seed post's `date` is its day in Asia/Bangkok time (the seed users are in Chiang Mai).
 - **Dates:** the frontend stores some dates as display strings (`createAt` like "18/12/2026, 12:59:27", `date` as `M/D/YYYY`). The database stores real `timestamptz`/`date` values, and the API keeps returning the old fields in their old formats until the frontend moves to ISO everywhere.
 
 ---
@@ -158,9 +171,10 @@ These are the routes already listed in `api.ts`. All of them require a signed-in
 | Notifications | `GET /notifications?receiverId=&contentId=`, `POST`, `PATCH /notifications/{id}`, `DELETE /notifications/{id}`, `DELETE /notifications?contentId=` |
 | Message notifications | `GET/PUT /message-notifications`, `GET/PUT /group-message-notifications` |
 | Files | `POST /files` (multipart), `GET /files` (list of URLs), `GET /files/{name}` (the image; can be public so `<img>` tags work without a token) |
-| System | `GET /health` (public), `POST /dev/token` (development only) |
+| System | `GET /health` (public), `POST /api/dev/token` (development only) |
 
 Conventions:
+- **All resource routes are under `/api`** (as built, like JobTracker): `GET /api/posts`, `PATCH /api/users/{id}` and so on. `/health`, `/swagger` and `/openapi/v1.json` stay at the root. The frontend's `VITE_API_URL` points at `http://localhost:8080/api`.
 - JSON is camelCase, matching the frontend interfaces. A missing record returns `404`, which the client maps to `undefined`.
 - Errors use RFC 7807 problem details (`{ title, status, detail, errors }`). The frontend already shows "Couldn't … Please try again".
 - **`PATCH` takes an allow-list per resource.** Today the generic `update(id, patch)` lets the browser overwrite anything, such as `likes`, `owner` or `userRole`. On the server, each resource accepts only its editable fields, and lists like likes and comments change only through their own sub-routes.

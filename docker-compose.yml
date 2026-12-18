@@ -35,6 +35,8 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__CmuExploreDb: Host=postgres;Port=5432;Database=cmu_explore;Username=cmu_explore;Password=cmu_explore_dev # dev-only
       Cors__AllowedOrigins__0: http://localhost:5173
+      Database__MigrateOnStartup: "true"
+      Database__SeedOnStartup: "true"  # loads the sample data into an empty database
     ports:
       - "8080:8080"
 

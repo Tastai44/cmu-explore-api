@@ -1,12 +1,17 @@
 using CmuExplore.Infrastructure;
+using CmuExplore.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
 
 namespace CmuExplore.API.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Boots the API against a throwaway PostgreSQL container. Requires Docker to be running.
+/// Boots the API against a throwaway PostgreSQL container, applies the real migrations and loads the development
+/// seed, as a fresh local database would. Requires Docker to be running. Tests that add data use unique ids
+/// (<see cref="TestData"/>) and leave the seed rows alone.
 /// </summary>
 public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
@@ -21,13 +26,19 @@ public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncL
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting($"ConnectionStrings:{DependencyInjection.ConnectionStringName}", ConnectionString);
+        builder.UseSetting("Database:MigrateOnStartup", "true");
+        builder.UseSetting("Database:SeedOnStartup", "true");
     }
 
     public async Task InitializeAsync()
     {
         await _postgres.StartAsync();
-        _ = Services; // Build the host now, so startup failures show up before any test runs.
+        _ = Services; // Build the host now so migrations and the seed run before any test.
     }
+
+    /// <summary>A new context on the test database (dispose it). Nothing is tracked from other contexts.</summary>
+    public ApplicationDbContext CreateDbContext() =>
+        new(Services.CreateScope().ServiceProvider.GetRequiredService<DbContextOptions<ApplicationDbContext>>());
 
     public new async Task DisposeAsync()
     {

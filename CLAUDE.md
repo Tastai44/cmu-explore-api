@@ -2,7 +2,7 @@
 
 **Read `BACKEND_PLAN.md` first.** It is the agreed plan: stack, layout, auth, data model (§6), routes (§7),
 authorization rules (§8) and phases (§10). Follow it; if something in it looks wrong, say so before changing course.
-Build one phase at a time and don't start the next phase until the user has reviewed the current one.
+Build one phase at a time (BACKEND_PLAN.md §10): each ends with build + tests passing and its own commit.
 
 The frontend lives in `D:/Personal Projects/project_end_cmu_community` (read it, never edit it from here):
 - `src/data/api.ts`: the `DataApi` contract, with the REST route next to each method
@@ -16,17 +16,22 @@ The frontend lives in `D:/Personal Projects/project_end_cmu_community` (read it,
 dotnet build                                 # must finish with 0 warnings
 dotnet test                                  # needs Docker (Testcontainers PostgreSQL)
 docker compose up -d postgres                # database only, on localhost:5433
-dotnet run --project src/CmuExplore.API      # http://localhost:5080 (Development, Swagger at /swagger)
+dotnet run --project src/CmuExplore.API      # http://localhost:5080 (Development: migrates, seeds, Swagger at /swagger)
 docker compose up -d --build                 # database + API on http://localhost:8080
 curl http://localhost:8080/health            # -> Healthy
-docker compose down                          # stop (add -v to delete the database volume)
+docker compose down                          # stop (add -v to delete the database volume and reseed next time)
+
+# Migrations (dotnet tool restore once). The app runs in Development so it finds the dev connection string.
+dotnet ef migrations add <Name> --project src/CmuExplore.Infrastructure --startup-project src/CmuExplore.API --output-dir Persistence/Migrations -- --environment Development
+dotnet ef database update --project src/CmuExplore.Infrastructure --startup-project src/CmuExplore.API -- --environment Development
 ```
 Postgres for this repo is on host port **5433**; JobTracker's uses 5432. Leave other projects' containers alone.
 
 ## Architecture rules
 - **The API mirrors the frontend's `DataApi` contract.** Every method in `api.ts` maps to the route written next
-  to it, with no `/api` prefix, and behaves like `local/repositories.ts` (filters, sort order, cascades, host rules).
-  When a route or behaviour has to differ, note it in BACKEND_PLAN.md and tell the user.
+  to it, **under `/api`** (`/api/posts`, `/api/users/{id}/friends` …), and behaves like `local/repositories.ts`
+  (filters, sort order, cascades, host rules). `/health`, `/swagger` and `/openapi/v1.json` stay at the root.
+  When a route or behaviour has to differ, note it in BACKEND_PLAN.md ("As built") and tell the user.
 - **The JSON keeps the frontend interface shapes** (`src/interface/*`): camelCase, the same field names (including
   odd ones like `createAt`, `ageRage`, `updateAt`), the same id fields (`uid`, `id`, `eventId`, `gId`,
   `conversationId`, `notiId`) and the same date formats. Database tables are normalised; DTOs reshape them.
@@ -34,13 +39,20 @@ Postgres for this repo is on host port **5433**; JobTracker's uses 5432. Leave o
   request body or query: take the caller from the token. Each rule in BACKEND_PLAN.md §8 needs an integration test.
 - `PATCH` accepts an allow-list of editable fields per resource. Lists (likes, comments, members …) change only
   through their sub-routes.
-- Layers: `Domain` (no EF, no ASP.NET) ← `Application` (use cases, DTOs, validators, authorization rules) ←
-  `Infrastructure` (EF Core, Npgsql, storage) ← `API` (controllers, auth, error handling). Controllers stay thin.
+- Layers: `Domain` (entities with private setters and factory methods, no EF, no ASP.NET) ← `Application` (use
+  cases, DTOs, validators, authorization rules) ← `Infrastructure` (EF Core, Npgsql, seed, storage) ← `API`
+  (controllers, auth, error handling). Controllers stay thin.
+- **Data model:** `src/CmuExplore.Infrastructure/Persistence` (configurations, migrations, `Seed/DevelopmentSeeder.cs`).
+  Deletes cascade in the database; content owned by a user is `ON DELETE RESTRICT`. Change the model only with a
+  migration (`MigrationTests` fails if the model and migrations differ). The seed mirrors the frontend's `seed.ts`:
+  keep the ids in step with it.
+- Ids are strings (`EntityId`): Supabase UUIDs, seed ids, or 20-hex-character ids like the frontend's `newId()`.
 - Errors are RFC 7807 problem details. Throw `NotFoundException` (404), `ForbiddenException` (403) or
   `ConflictException` (409) from `Application/Common/Exceptions`; `GlobalExceptionHandler` maps them. A missing
   record is 404 (the client maps it to `undefined`).
 - Endpoints are ASP.NET Core controllers, one per resource, in `src/CmuExplore.API/Controllers`.
-- Swagger UI and the OpenAPI document exist in Development only. `/dev/token` (phase 2) exists in Development only.
+- Swagger UI and the OpenAPI document exist in Development only. `/api/dev/token` (phase 2) exists in Development
+  only. The seed never runs in Production.
 
 ## Conventions
 - **Secrets come only from environment variables.** Never commit real credentials, keys or connection strings.
@@ -51,5 +63,6 @@ Postgres for this repo is on host port **5433**; JobTracker's uses 5432. Leave o
 - Package versions follow JobTracker (`D:/Personal Projects/JobTracker`): EF Core / ASP.NET 9.0.10, Npgsql EF 9.0.4,
   xUnit 2.9.2, Testcontainers 4.7.0. Keep versions consistent across projects.
 - File-scoped namespaces, primary constructors, `sealed` classes by default, nullable enabled (see `.editorconfig`).
-- Integration tests run against real PostgreSQL via `PostgresApiFactory`; don't replace it with an in-memory provider.
-- Don't commit or push; the user commits. Finish each phase with a report and a suggested commit message.
+- Integration tests run against real PostgreSQL via `PostgresApiFactory` (migrated and seeded); don't replace it
+  with an in-memory provider. Tests that add data use `TestData` builders with unique ids and leave seed rows alone.
+- Finish each phase with build + tests passing (0 warnings), a report, and a commit.
