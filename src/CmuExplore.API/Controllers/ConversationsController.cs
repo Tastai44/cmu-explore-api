@@ -8,7 +8,7 @@ namespace CmuExplore.API.Controllers;
 [Route("api/conversations")]
 [Produces("application/json")]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
-public sealed class ConversationsController(IChatQueries queries) : ControllerBase
+public sealed class ConversationsController(IChatQueries queries, IChatCommands commands) : ControllerBase
 {
     [HttpGet("direct")]
     [ProducesResponseType<IReadOnlyList<DirectConversationDto>>(StatusCodes.Status200OK)]
@@ -20,6 +20,13 @@ public sealed class ConversationsController(IChatQueries queries) : ControllerBa
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public Task<DirectConversationDto> GetDirect(string id, CancellationToken cancellationToken) =>
         queries.GetDirectAsync(id, cancellationToken);
+
+    /// <summary>Sends a message from the caller to <c>receiverId</c>, starting their conversation if needed.</summary>
+    [HttpPost("direct/messages")]
+    [ProducesResponseType<SentMessageResult>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<SentMessageResult> SendDirect(SendDirectMessageRequest request, CancellationToken cancellationToken) =>
+        commands.SendDirectAsync(request, cancellationToken);
 
     [HttpGet("group")]
     [ProducesResponseType<IReadOnlyList<GroupConversationDto>>(StatusCodes.Status200OK)]

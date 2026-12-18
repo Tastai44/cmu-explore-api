@@ -27,6 +27,13 @@ public static class DependencyInjection
         services.AddScoped<IGroupQueries, GroupQueries>();
         services.AddScoped<IChatQueries, ChatQueries>();
         services.AddScoped<INotificationQueries, NotificationQueries>();
+
+        services.AddScoped<IUserCommands, UserCommands>();
+        services.AddScoped<IPostCommands, PostCommands>();
+        services.AddScoped<IEventCommands, EventCommands>();
+        services.AddScoped<IGroupCommands, GroupCommands>();
+        services.AddScoped<IChatCommands, ChatCommands>();
+        services.AddScoped<INotificationCommands, NotificationCommands>();
         return services;
     }
 }

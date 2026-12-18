@@ -30,7 +30,9 @@ public sealed record LikeDto(string LikeBy, string CreatedAt);
 public sealed record CommentDto(string Id, string Text, string CreatedAt, string Author, string? UpdateAt);
 
 /// <summary>The frontend's <c>ShareUser</c> (posts and events).</summary>
-public sealed record ShareUserDto(string ShareBy, string ShareTo, string Status, string CreatedAt);
+public sealed record ShareUserDto(string ShareBy, string ShareTo, string Status, string CreatedAt,
+    // Not in the frontend interface (extra field): the id to remove this share with.
+    string Id);
 
 /// <summary>The frontend's <c>PostReport</c>.</summary>
 public sealed record PostReportDto(string Id, string Uid, string PostId, string Reason, string CreateAt);

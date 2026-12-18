@@ -11,6 +11,9 @@ public static class ApiJson
     public static Task<HttpResponseMessage> PutJsonAsync<T>(this HttpClient client, string url, T body) =>
         client.PutAsJsonAsync(url, body, Options);
 
+    public static Task<HttpResponseMessage> PatchJsonAsync<T>(this HttpClient client, string url, T body) =>
+        client.PatchAsJsonAsync(url, body, Options);
+
     public static Task<HttpResponseMessage> PostJsonAsync<T>(this HttpClient client, string url, T body) =>
         client.PostAsJsonAsync(url, body, Options);
 
@@ -38,4 +41,15 @@ public static class ApiReads
 
     public static string[] Strings(this JsonElement array, string? property = null) =>
         array.EnumerateArray().Select(e => (property is null ? e : e.GetProperty(property)).GetString()!).ToArray();
+}
+
+public static class ApiStatus
+{
+    /// <summary>Asserts the status code, showing the body when it differs.</summary>
+    public static async Task Is(this Task<HttpResponseMessage> request, HttpStatusCode expected)
+    {
+        using var response = await request;
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(expected == response.StatusCode, $"Expected {(int)expected}, got {(int)response.StatusCode}: {body}");
+    }
 }

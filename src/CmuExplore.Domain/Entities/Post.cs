@@ -114,6 +114,9 @@ public class Post
 
     public bool RemoveReport(string reportId) => _reports.RemoveAll(r => r.Id == reportId) > 0;
 
+    /// <summary>Removes one share entry. The participant it added stays, as in the frontend.</summary>
+    public bool RemoveShare(string shareId) => _shares.RemoveAll(s => s.Id == shareId) > 0;
+
     /// <summary>A user or a group the post was shared with (the frontend puts group ids here too).</summary>
     public void AddParticipant(string participantId)
     {

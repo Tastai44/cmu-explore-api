@@ -81,7 +81,7 @@ public static class EventMappings
         Interest: e.Interests.OrderBy(i => i.CreatedAtUtc)
             .Select(i => new InterestDto(i.UserId, ApiFormats.Timestamp(i.CreatedAtUtc))).ToList(),
         ShareUsers: e.Shares.OrderBy(s => s.CreatedAtUtc)
-            .Select(s => new ShareUserDto(s.ShareBy, s.ShareTo, s.Status, ApiFormats.Timestamp(s.CreatedAtUtc))).ToList(),
+            .Select(s => new ShareUserDto(s.ShareBy, s.ShareTo, s.Status, ApiFormats.Timestamp(s.CreatedAtUtc), s.Id)).ToList(),
         Owner: e.OwnerId,
         CreateAt: ApiFormats.Timestamp(e.CreatedAtUtc),
         UpdateAt: ApiFormats.Timestamp(e.UpdatedAtUtc),

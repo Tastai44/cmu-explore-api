@@ -1,6 +1,6 @@
 # CMU Explore API: backend plan
 
-Status: **agreed; being built phase by phase.** Phases 0-3 are done. Changes made while building are marked "As built".
+Status: **agreed; being built phase by phase.** Phases 0-4 are done. Changes made while building are marked "As built".
 
 The frontend (`project_end_cmu_community`) already talks to its data through one contract, `DataApi` in
 `src/data/api.ts`. Today a temporary IndexedDB store in the browser implements it. This repo builds the real server
@@ -213,6 +213,35 @@ Conventions:
   `ParticipantsMayBeGroups`.
 - `reportPost` / `reportEvent` list every report for admins and only the caller's own reports for everyone else.
 
+**As built (phase 4, writes):**
+- `PATCH` binds only each resource's editable fields; anything else in the body (`owner`, `likes`, `userRole`,
+  `email` …) is ignored, so the frontend's whole-document patches stay harmless. Editable: posts `caption`,
+  `hashTagTopic`, `status`, `photoPost`, `emoji`, `location`; events `title`, dates and times, `location`, `topic`,
+  `ageRage`, `details`, `status`, `coverPhoto`; groups `groupName`, `status`, `details`, `coverPhoto` and `members`
+  (as `api.ts` documents, host only, the host always stays); users `username`, `firstName`, `lastName`, `aboutMe`,
+  `faculty`, `instagram`, `year`, `profilePhoto`, `coverPhoto`, `isActive`; notifications `isRead`.
+- **New sub-routes** for list changes the UI makes today through whole-document `PATCH` (the Phase 6 HTTP client
+  must call these): `DELETE /api/events/{id}/interests/{uid}` (decreaseInterest), `DELETE /api/posts|events/{id}/reports/{reportId}`
+  (admin approves or dismisses), `DELETE /api/posts|events/{id}/shares/{shareId}` (ShareContent), plus
+  `PATCH`/`DELETE /api/posts/{id}/comments/{commentId}`. `shareUsers` entries carry an extra `id` for this.
+  `PUT /api/posts/{id}/comments` (setComments) still works: the server applies the edits and deletions in the list.
+- Request bodies: shares `{ shareTo, status, participantUid }`; direct messages `POST /api/conversations/direct/messages`
+  `{ receiverId, content: { message, photoMessage, emoji } }` and group messages `{ participants, content }`, both
+  answering `{ conversationId }`; `PUT /api/message-notifications` `{ conversationId, receiverId, message }`;
+  `PUT /api/group-message-notifications` `{ conversationId, groupId, members, message }`. Any `owner`, `author`,
+  `likeBy`, `shareBy`, `senderId` or `actionBy` sent is ignored: it is the caller.
+- Creates answer `201` with the resource; sub-routes answer `204` (comments, shares and reports `201` with the
+  entry). A client-supplied id is kept when well-formed (else `422`) and unused (else `409`).
+- Not built: `POST /users` (`PUT /api/users/me` replaces `users.create`), the generic create/update/remove of
+  `messages` and `groupMessages`, and `DELETE` on message badges (the UI uses none of them).
+- `EditGroup` renames by patching `groupName` into each group post; that `PATCH` is refused (`403`) for posts the
+  host doesn't own and isn't needed: `groupName` is read from the group. Phase 6 should drop that loop.
+- `source_id`: `POST /api/notifications` takes an optional `sourceId`; without one, a "commented …" or "shared …"
+  notification is linked to the caller's newest comment or share on that content that has none yet. Deleting the
+  comment or share deletes its notification.
+- Notification recipients that aren't users (a group id from a share to a group) are skipped, so, as in the browser
+  store, nobody is notified for them.
+
 ---
 
 ## 8. Authorization rules (enforced on the server)
@@ -238,6 +267,16 @@ Conventions:
   `contentId` to undo an action). `receiverId` lists every recipient for the actor and only the caller for a
   recipient; `isRead` is the caller's own state.
 - Anything the caller may not see is `404`, not `403`, so ids of private content don't leak.
+
+**As built (phase 4, writes):** each rule above has integration tests (`PostWriteTests`, `ResourceWriteTests`).
+- Writing to content you can't see is `404`; to content you can see but may not change, `403`.
+- Admins may also delete any post or event (approving a report deletes the content); they can't edit profiles.
+- A member may leave a group (`DELETE /api/groups/{id}/members/{yourId}`); removing the host is a no-op (`204`).
+- Shares go only to yourself, your friends or your groups. The sharer or the content's owner removes a share.
+- Only the person who acted (or an admin) deletes a notification; `DELETE /api/notifications?contentId=` removes all
+  of them for the content's owner or an admin, and only the caller's own for anyone else.
+- Group chat: members send; only the host adds participants (`AddMembers` adds them just before making them members).
+- A signed-in caller without a profile (before `PUT /api/users/me`) can't create content (`403`).
 
 ---
 

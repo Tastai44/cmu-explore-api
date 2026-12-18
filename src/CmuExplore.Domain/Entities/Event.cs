@@ -78,6 +78,8 @@ public class Event
         return true;
     }
 
+    public bool RemoveInterest(string userId) => _interests.RemoveAll(i => i.UserId == userId) > 0;
+
     public EventShare AddShare(string id, string shareBy, string shareTo, string status, string participantId, DateTime atUtc)
     {
         var share = new EventShare(Guard.Id(id, "Share id"), Id, Guard.Id(shareBy, nameof(EventShare.ShareBy)),
@@ -98,6 +100,9 @@ public class Event
     }
 
     public bool RemoveReport(string reportId) => _reports.RemoveAll(r => r.Id == reportId) > 0;
+
+    /// <summary>Removes one share entry. The participant it added stays, as in the frontend.</summary>
+    public bool RemoveShare(string shareId) => _shares.RemoveAll(s => s.Id == shareId) > 0;
 }
 
 /// <summary>The editable fields of an event.</summary>

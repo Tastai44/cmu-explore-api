@@ -6,8 +6,8 @@ repo), so the frontend can switch from its temporary in-browser store to this AP
 
 The plan, the data model, the routes and the build phases are in [BACKEND_PLAN.md](BACKEND_PLAN.md).
 
-> **Status: phase 3 (reads).** The API migrates and seeds PostgreSQL in development, validates Supabase tokens,
-> has a dev-only sign-in for the demo accounts, creates profiles and serves every read route. Writes come in phase 4.
+> **Status: phase 4 (writes).** The API migrates and seeds PostgreSQL in development, validates Supabase tokens,
+> has a dev-only sign-in for the demo accounts, and serves every read and write route with its authorization rules. Files come in phase 5.
 
 ## Requirements
 
@@ -86,7 +86,18 @@ Read routes (all need a token; the caller only gets what they may see, see BACKE
 | `GET /api/message-notifications`, `/{id}` | `receiverId` |
 | `GET /api/group-message-notifications`, `/{id}` | `receiverId`, `groupId` |
 
-Writes (phase 4) and files (phase 5) come later, under
+Write routes (the caller comes from the token; BACKEND_PLAN.md §8 lists who may do what):
+
+| Resource | Routes |
+|---|---|
+| Users | `PATCH /api/users/{id}` (yourself), `POST /api/users/{id}/friends` `{ friendId }`, `DELETE /api/users/{id}/friends/{friendId}`, `PUT`/`DELETE /api/users/{id}/saved-posts/{postId}` |
+| Posts | `POST /api/posts`, `PATCH`/`DELETE /api/posts/{id}`, `POST /likes`, `DELETE /likes/{uid}`, `POST`/`PUT /comments`, `PATCH`/`DELETE /comments/{commentId}`, `POST /shares`, `DELETE /shares/{shareId}`, `POST /reports`, `DELETE /reports/{reportId}` (admin) |
+| Events | `POST /api/events`, `PATCH`/`DELETE /api/events/{id}`, `POST /interests`, `DELETE /interests/{uid}`, `POST /shares`, `DELETE /shares/{shareId}`, `POST /reports`, `DELETE /reports/{reportId}` (admin) |
+| Groups | `POST /api/groups`, `PATCH`/`DELETE /api/groups/{id}` (host), `POST /members` `{ uids }`, `DELETE /members/{uid}`, `POST /messages`, `POST /messages/participants` |
+| Chats | `POST /api/conversations/direct/messages` `{ receiverId, content }` |
+| Notifications | `POST /api/notifications`, `PATCH`/`DELETE /api/notifications/{id}`, `DELETE /api/notifications?contentId=`, `PUT /api/message-notifications`, `PATCH /api/message-notifications/{id}`, `PUT /api/group-message-notifications`, `PATCH /api/group-message-notifications/{id}` |
+
+Files (phase 5) come later, under
 `/api`; see BACKEND_PLAN.md §7.
 
 ## Configuration

@@ -117,7 +117,7 @@ public static class PostMappings
         GroupName: groupName,
         GroupId: post.GroupId,
         ShareUsers: post.Shares.OrderBy(s => s.CreatedAtUtc)
-            .Select(s => new ShareUserDto(s.ShareBy, s.ShareTo, s.Status, ApiFormats.Timestamp(s.CreatedAtUtc))).ToList(),
+            .Select(s => new ShareUserDto(s.ShareBy, s.ShareTo, s.Status, ApiFormats.Timestamp(s.CreatedAtUtc), s.Id)).ToList(),
         ReportPost: post.Reports.Where(r => viewer.IsAdmin || r.ReporterId == viewer.UserId).OrderBy(r => r.CreatedAtUtc)
             .Select(r => new PostReportDto(r.Id, r.ReporterId, r.PostId, r.Reason, ApiFormats.Timestamp(r.CreatedAtUtc))).ToList(),
         DateCreated: ApiFormats.Timestamp(post.CreatedAtUtc),
