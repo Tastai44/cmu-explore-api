@@ -57,7 +57,8 @@ Postgres for this repo is on host port **5433**; JobTracker's uses 5432. Leave o
   `ConflictException` (409) from `Application/Common/Exceptions`; `GlobalExceptionHandler` maps them. A missing
   record is 404 (the client maps it to `undefined`).
 - Endpoints are ASP.NET Core controllers, one per resource, in `src/CmuExplore.API/Controllers`.
-- **Files:** `Application/Files` (`IFileService`, `IFileStorage`, image sniffing), `Infrastructure/Storage` (local disk).
+- **Files:** `Application/Files` (`IFileService`, `IFileStorage`, image sniffing), `Infrastructure/Storage` (local disk, or an
+  S3 bucket such as Supabase Storage with `Storage:Provider=S3`).
   `GET /api/files/{name}` is the only anonymous resource route. File names must stay URL-safe (`StoredFile.IsValidName`).
 - **Live updates:** `ChangePublishingInterceptor` (Infrastructure) maps saved entities to the frontend's table names and
   publishes them through `IChangePublisher` (`API/Realtime`, SignalR hub `/api/hubs/changes`). A new entity type needs

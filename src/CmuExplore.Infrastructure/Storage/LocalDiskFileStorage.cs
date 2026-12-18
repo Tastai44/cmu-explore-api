@@ -16,7 +16,7 @@ public sealed class LocalDiskFileStorage(IOptions<StorageOptions> options) : IFi
 {
     private readonly string _root = Directory.CreateDirectory(options.Value.LocalPath).FullName;
 
-    public async Task WriteAsync(string name, Stream content, CancellationToken cancellationToken)
+    public async Task WriteAsync(string name, Stream content, string contentType, CancellationToken cancellationToken)
     {
         var path = PathFor(name);
         // Write next to the target, then swap, so readers never see a half-written image.

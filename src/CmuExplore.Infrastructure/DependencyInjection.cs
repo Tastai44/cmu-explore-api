@@ -49,9 +49,42 @@ public static class DependencyInjection
         {
             LocalPath = Path.GetFullPath(Path.Combine(configuration["contentRoot"] ?? AppContext.BaseDirectory, localPath)),
         }));
-        services.AddSingleton<Application.Files.IFileStorage, LocalDiskFileStorage>();
+        AddFileStorage(services, configuration);
         services.AddScoped<DevelopmentSeeder>();
 
         return services;
+    }
+
+    /// <summary>
+    /// <c>Storage:Provider</c>: <c>Local</c> (default; a folder, a Docker volume in compose) or <c>S3</c> (an S3-compatible
+    /// bucket such as Supabase Storage, settings in <c>Storage:S3</c>). Missing S3 settings stop the app at startup.
+    /// </summary>
+    private static void AddFileStorage(IServiceCollection services, IConfiguration configuration)
+    {
+        var provider = configuration[$"{StorageOptions.SectionName}:Provider"];
+        if (string.IsNullOrWhiteSpace(provider) || provider.Equals("Local", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<Application.Files.IFileStorage, LocalDiskFileStorage>();
+            return;
+        }
+        if (!provider.Equals("S3", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"Storage:Provider must be Local or S3, not '{provider}'.");
+
+        var section = configuration.GetSection(S3StorageOptions.SectionName);
+        var s3 = new S3StorageOptions
+        {
+            ServiceUrl = section["ServiceUrl"] ?? "",
+            Region = section["Region"] ?? "",
+            Bucket = section["Bucket"] ?? "",
+            AccessKeyId = section["AccessKeyId"] ?? "",
+            SecretAccessKey = section["SecretAccessKey"] ?? "",
+        };
+        if (s3.Missing() is { Count: > 0 } missing)
+            throw new InvalidOperationException($"Storage:Provider is S3 but these settings are empty: {string.Join(", ", missing)}.");
+
+        services.AddSingleton(s3);
+        services.AddSingleton<Amazon.S3.IAmazonS3>(_ =>
+            new Amazon.S3.AmazonS3Client(new Amazon.Runtime.BasicAWSCredentials(s3.AccessKeyId, s3.SecretAccessKey), s3.ClientConfig()));
+        services.AddSingleton<Application.Files.IFileStorage, S3FileStorage>();
     }
 }

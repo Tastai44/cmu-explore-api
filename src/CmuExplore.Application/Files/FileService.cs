@@ -9,8 +9,11 @@ namespace CmuExplore.Application.Files;
 /// <summary>Where image bytes are kept (a local folder in development; cloud storage later, phase 8).</summary>
 public interface IFileStorage
 {
-    /// <summary>Stores the bytes under <paramref name="name"/>, replacing any earlier ones.</summary>
-    Task WriteAsync(string name, Stream content, CancellationToken cancellationToken);
+    /// <summary>
+    /// Stores the bytes under <paramref name="name"/>, replacing any earlier ones. <paramref name="contentType"/> is the
+    /// sniffed image type (object storage keeps it; a bucket may accept only image types).
+    /// </summary>
+    Task WriteAsync(string name, Stream content, string contentType, CancellationToken cancellationToken);
 
     /// <summary>The stored bytes, or null when there are none.</summary>
     Task<Stream?> OpenReadAsync(string name, CancellationToken cancellationToken);
@@ -68,7 +71,7 @@ public sealed class FileService(IApplicationDbContext db, IViewerContext viewers
         }
 
         buffer.Position = 0;
-        await storage.WriteAsync(file.Name, buffer, cancellationToken);
+        await storage.WriteAsync(file.Name, buffer, contentType, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }
 

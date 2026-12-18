@@ -140,8 +140,18 @@ public sealed class DevelopmentSeeder(ApplicationDbContext db, IFileStorage stor
         foreach (var (name, svg) in SeedImages.All)
         {
             var bytes = SeedImages.Bytes(svg);
-            if (!await storage.ExistsAsync(name, cancellationToken))
-                await storage.WriteAsync(name, new MemoryStream(bytes), cancellationToken);
+            try
+            {
+                if (!await storage.ExistsAsync(name, cancellationToken))
+                    await storage.WriteAsync(name, new MemoryStream(bytes), SeedImages.ContentType, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // e.g. a Supabase bucket that accepts only raster images refuses the SVG samples. The rest of the seed
+                // still loads; those avatars and covers just don't show.
+                logger.LogWarning(ex, "Could not store the sample image {Name}; skipping it.", name);
+                continue;
+            }
             if (!known.Contains(name))
                 db.Files.Add(StoredFile.Create(name, SeedImages.ContentType, bytes.Length, uploadedById: null, now));
         }

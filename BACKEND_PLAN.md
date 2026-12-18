@@ -415,8 +415,14 @@ backplane), small free or low-cost tiers.
 ### 8b. After the decisions (to do)
 
 1. Push the repo to GitHub (needs the remote, §12.2) so CI runs.
-2. If images go to object storage: `S3FileStorage` (`Storage:Provider` = `Local` | `S3`, plus endpoint, region,
-   bucket, access key, secret key), tests against MinIO in Testcontainers, settings in `.env.example` and README.
+2. **Done (as built):** images can live in Supabase Storage. `Storage:Provider` = `Local` (default) or `S3`;
+   `Infrastructure/Storage/S3FileStorage.cs` (AWSSDK.S3 **4.0**: 4.1 pulls System.IO.Hashing 11, which warns on net9.0)
+   uses path-style addressing, plain (not aws-chunked) uploads and checksums only when required, which S3-compatible
+   services accept. `IFileStorage.WriteAsync` now takes the content type (the bucket may accept only image types).
+   Missing S3 settings stop the app at startup. The dev seeder skips, with a warning, sample images the storage refuses
+   (the bucket refuses the SVG samples). Tests (`Storage/S3FileStorageTests`) run against SeaweedFS in Testcontainers
+   with an access key, because MinIO no longer publishes images; they include a wrong-secret check and an API upload
+   and download through the bucket. Compose reads `STORAGE_PROVIDER` and `STORAGE_S3_*` from the gitignored `.env`.
 3. A deploy workflow (image to GHCR, deploy hook) and the host's config file (`render.yaml` or `fly.toml` …), with every
    secret as a host secret.
 4. Production settings: `ASPNETCORE_ENVIRONMENT=Production`, connection string, `Auth__Supabase__Url`,

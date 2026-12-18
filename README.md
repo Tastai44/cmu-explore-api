@@ -98,7 +98,7 @@ Write routes (the caller comes from the token; BACKEND_PLAN.md §8 lists who may
 | Chats | `POST /api/conversations/direct/messages` `{ receiverId, content }` |
 | Notifications | `POST /api/notifications`, `PATCH`/`DELETE /api/notifications/{id}`, `DELETE /api/notifications?contentId=`, `PUT /api/message-notifications`, `PATCH /api/message-notifications/{id}`, `PUT /api/group-message-notifications`, `PATCH /api/group-message-notifications/{id}` |
 
-Files: `POST /api/files` (multipart `name` + `file`; JPEG, PNG, GIF, WebP or HEIC up to 10 MB; replace only your own),
+Files (kept in a folder, or in Supabase Storage / any S3 bucket with `Storage__Provider=S3`): `POST /api/files` (multipart `name` + `file`; JPEG, PNG, GIF, WebP or HEIC up to 10 MB; replace only your own),
 `GET /api/files` (the image URLs) and `GET /api/files/{name}` (**public**, so `<img>` works).
 
 Live updates: a SignalR hub at `/api/hubs/changes` (token in the `Authorization` header or `?access_token=`) sends
@@ -126,6 +126,10 @@ nothing secret is committed. The only credentials in the repo are the local dev-
 | `Auth__DevToken__LifetimeMinutes` | `60` | Dev token lifetime |
 | `Storage__LocalPath` | `data/files` (`/app/data/files` in compose) | Folder for uploaded images; relative to the content root |
 | `Storage__PublicBaseUrl` | empty (from the request) | Base URL for image links in `GET /api/files`, when behind a proxy |
+| `Storage__Provider` | `Local` | `Local` (folder) or `S3` (an S3-compatible bucket such as Supabase Storage) |
+| `Storage__S3__ServiceUrl`, `__Region`, `__Bucket` | none (required with `S3`) | The bucket's endpoint, region and name (Supabase: Storage > Settings > S3 Connection) |
+| `Storage__S3__AccessKeyId`, `__SecretAccessKey` | none (required with `S3`) | S3 access key (a secret) |
+| `STORAGE_PROVIDER`, `STORAGE_S3_*` (compose only) | `Local`, empty | Fill the `Storage__*` settings for the compose stack; set them in the gitignored `.env` |
 | `ASPNETCORE_FORWARDEDHEADERS_ENABLED` | `false` | Behind a TLS-terminating proxy (every PaaS host): trust `X-Forwarded-Proto/For`, so image links are `https://` and HTTPS redirection works |
 | `Logging__Console__FormatterName` | `simple` | `json` for one JSON log line per entry (log collectors) |
 
