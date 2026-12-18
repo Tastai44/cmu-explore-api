@@ -1,6 +1,6 @@
 # CMU Explore API: backend plan
 
-Status: **agreed; being built phase by phase.** Phases 0-6 and the server side of phase 7 are done (phase 6 is in the frontend repo, branch `feature/http-data-api`); the frontend half of 7 (SignalR instead of polling) is open, and phase 8 has its own plan. Changes made while building are marked "As built".
+Status: **agreed; being built phase by phase.** Phases 0-7 are done (the frontend parts of 6 and 7 are in the frontend repo, branch `feature/http-data-api`); phase 8 has its own plan. Changes made while building are marked "As built".
 
 The frontend (`project_end_cmu_community`) already talks to its data through one contract, `DataApi` in
 `src/data/api.ts`. Today a temporary IndexedDB store in the browser implements it. This repo builds the real server
@@ -259,7 +259,7 @@ Conventions:
   photo. Seed images have no uploader, so only admins can replace them.
 - The seeder writes any missing seed image on every start in Development, so a fresh volume gets them back.
 
-**As built (phase 7, server side only):**
+**As built (phase 7):**
 - SignalR hub at **`/api/hubs/changes`** (under `/api` like the other routes). Signed-in clients receive
   `changed(tables: string[])` after every successful write, with the frontend's table names (`users`, `posts`,
   `events`, `groups`, `notifications`, `messages`, `groupMessages`, `messageNotifications`,
@@ -270,9 +270,12 @@ Conventions:
   `groupMessageNotifications`). A failed publish is logged and never fails the write.
 - Browsers pass the token as `?access_token=` (WebSockets can't send headers); only the hub path reads it. CORS now
   allows credentials because the SignalR browser client sends them by default (no cookies are used).
-- Not done here: the frontend part (connect with `@microsoft/signalr`, re-fetch on `changed` instead of polling),
-  which needs the frontend repo, like Phase 6. One API instance is assumed; several instances would need a SignalR
-  backplane (Redis or Azure SignalR), noted for Phase 8.
+- **As built (phase 7, frontend):** `src/data/http/liveUpdates.ts` in the frontend (branch `feature/http-data-api`) connects
+  with `@microsoft/signalr` 9 and re-runs the watches whose tables changed. It polls every 5 s only while the hub is
+  unreachable (60 s safety net while connected) and refreshes after each (re)connect. Checked in a browser: a write by
+  another user (curl as Bob) re-fetched only `/posts` about a second later; with the API stopped the page fell back to
+  polling, and after restart it reconnected, stopped polling and received pushes again.
+- One API instance is assumed; several instances would need a SignalR backplane (Redis or Azure SignalR), noted for Phase 8.
 
 ---
 
@@ -328,7 +331,7 @@ Conventions:
 - The token comes from `AuthService.getAccessToken()` (new): Supabase's session `access_token`, or, with demo auth,
   `POST /api/dev/token {email, uid}` (cached until a minute before expiry). `ensureProfile` is `PUT /api/users/me`.
 - `watch*` polls (5 s, while the tab is visible, and right after this tab's own writes); identical watches share one poll.
-  SignalR (`/api/hubs/changes`) is not used by the frontend yet.
+  Phase 7 then replaced most polling with the SignalR hub (see phase 7 "As built").
 - The UI often sends whole documents to `update`. The client sends only the editable fields that changed, and turns list
   changes into sub-route calls: likes/interests, `PUT /posts/{id}/comments`, and removed shares/reports into
   `DELETE …/shares/{id}` / `…/reports/{id}` (the `id` the API returns on each share and report entry; the frontend's

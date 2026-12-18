@@ -6,7 +6,7 @@ repo), so the frontend can switch from its temporary in-browser store to this AP
 
 The plan, the data model, the routes and the build phases are in [BACKEND_PLAN.md](BACKEND_PLAN.md).
 
-> **Status: phases 0-6 and the server side of 7 (live updates).** The frontend (branch `feature/http-data-api`) talks to it when `VITE_API_URL` is set. The API migrates and seeds PostgreSQL in development, validates Supabase tokens,
+> **Status: phases 0-7.** The frontend (branch `feature/http-data-api`) talks to it when `VITE_API_URL` is set and gets live updates over SignalR. The API migrates and seeds PostgreSQL in development, validates Supabase tokens,
 > has a dev-only sign-in for the demo accounts, serves every read and write route with its authorization rules, and
 > stores images (local folder or Docker volume) and pushes "table changed" events over SignalR.
 
