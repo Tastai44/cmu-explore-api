@@ -1,6 +1,9 @@
 using CmuExplore.Application.Common.Exceptions;
+using CmuExplore.Domain.Common;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace CmuExplore.API.Infrastructure;
 
@@ -15,24 +18,18 @@ public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetails
     {
         ProblemDetails? problem = exception switch
         {
-            NotFoundException ex => new ProblemDetails
-            {
-                Status = StatusCodes.Status404NotFound,
-                Title = "Resource not found.",
-                Detail = ex.Message,
-            },
-            ForbiddenException ex => new ProblemDetails
-            {
-                Status = StatusCodes.Status403Forbidden,
-                Title = "Forbidden.",
-                Detail = ex.Message,
-            },
-            ConflictException ex => new ProblemDetails
-            {
-                Status = StatusCodes.Status409Conflict,
-                Title = "Conflict.",
-                Detail = ex.Message,
-            },
+            UnauthorizedException ex => Problem(StatusCodes.Status401Unauthorized, "Unauthorized.", ex.Message),
+            ForbiddenException ex => Problem(StatusCodes.Status403Forbidden, "Forbidden.", ex.Message),
+            NotFoundException ex => Problem(StatusCodes.Status404NotFound, "Resource not found.", ex.Message),
+            ConflictException ex => Problem(StatusCodes.Status409Conflict, "Conflict.", ex.Message),
+            DomainException ex => Problem(StatusCodes.Status422UnprocessableEntity, "Business rule violated.", ex.Message),
+            // A concurrent request beat the service's own check (e.g. the same id or email created twice).
+            DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } } =>
+                Problem(StatusCodes.Status409Conflict, "Conflict.", "A record with the same unique value already exists."),
+            DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation } } =>
+                Problem(StatusCodes.Status409Conflict, "Conflict.", "The record refers to, or is referred to by, a record that doesn't exist or changed."),
+            DbUpdateConcurrencyException => Problem(StatusCodes.Status409Conflict, "Concurrency conflict.",
+                "The record was changed by another request. Reload it and try again."),
             _ => null,
         };
 
@@ -48,4 +45,7 @@ public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetails
             Exception = exception,
         });
     }
+
+    private static ProblemDetails Problem(int status, string title, string detail) =>
+        new() { Status = status, Title = title, Detail = detail };
 }

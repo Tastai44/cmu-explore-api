@@ -6,8 +6,8 @@ repo), so the frontend can switch from its temporary in-browser store to this AP
 
 The plan, the data model, the routes and the build phases are in [BACKEND_PLAN.md](BACKEND_PLAN.md).
 
-> **Status: phase 1 (database).** The API starts, migrates and seeds PostgreSQL in development, and has the shared
-> setup (errors, CORS, OpenAPI). Resource endpoints come in phases 2-5.
+> **Status: phase 2 (auth).** The API migrates and seeds PostgreSQL in development, validates Supabase tokens,
+> has a dev-only sign-in for the demo accounts, and creates profiles. Resource endpoints come in phases 3-5.
 
 ## Requirements
 
@@ -69,6 +69,8 @@ dotnet test     # the integration tests start their own PostgreSQL container, so
 |---|---|---|
 | `GET /health` | public | `200 Healthy` when the API is up and PostgreSQL answers, `503 Unhealthy` otherwise |
 | `GET /swagger`, `GET /openapi/v1.json` | public | Swagger UI and the OpenAPI document, **Development only** |
+| `POST /api/dev/token` `{ email }` | public | **Development only.** A 60-minute bearer token for an existing account (e.g. `alice@example.com`) |
+| `PUT /api/users/me` `{ firstName?, lastName? }` | token | Creates the caller's profile on first sign-in (201) or returns it (200); marks them active |
 
 The resource routes (users, posts, events, groups, chats, notifications, files) come in later phases, under
 `/api`; see BACKEND_PLAN.md §7.
@@ -76,7 +78,7 @@ The resource routes (users, posts, events, groups, chats, notifications, files) 
 ## Configuration
 
 Every setting is listed in [.env.example](.env.example). Real values come only from environment variables;
-nothing secret is committed. The only credentials in the repo are the local dev-only Postgres ones in
+nothing secret is committed. The only credentials in the repo are the local dev-only Postgres password and dev token key in
 `docker-compose.yml` and `appsettings.Development.json`.
 
 | Setting | Default | Purpose |
@@ -86,6 +88,11 @@ nothing secret is committed. The only credentials in the repo are the local dev-
 | `Cors__AllowedOrigins__0` (`__1` …) | `http://localhost:5173` | Browser origins allowed to call the API |
 | `Database__MigrateOnStartup` | `false` (`true` in Development and compose) | Apply pending migrations at startup |
 | `Database__SeedOnStartup` | `false` (`true` in Development and compose) | Load the sample data into an empty database (ignored in Production) |
+| `Auth__Supabase__Url` | none (required outside Development) | Supabase project URL; tokens are checked against its issuer and JWKS |
+| `Auth__Supabase__JwtSecret` | empty | Legacy HS256 JWT secret, for projects that still use it |
+| `Auth__Supabase__Audience` | `authenticated` | Expected token audience |
+| `Auth__DevToken__SigningKey` | dev-only value (Development only) | Signs `/api/dev/token` tokens; ignored elsewhere |
+| `Auth__DevToken__LifetimeMinutes` | `60` | Dev token lifetime |
 
 ## Errors
 
@@ -105,3 +112,15 @@ tests/
   CmuExplore.Application.Tests/       use-case unit tests
   CmuExplore.API.IntegrationTests/    WebApplicationFactory + Testcontainers PostgreSQL (migrations, seed, cascades)
 ```
+
+## Signing in locally
+
+Without Supabase, get a token for a demo account (Development only) and send it as a bearer token:
+
+```sh
+curl -X POST http://localhost:8080/api/dev/token -H "Content-Type: application/json" -d '{"email":"alice@example.com"}'
+curl -X PUT http://localhost:8080/api/users/me -H "Authorization: Bearer <accessToken>"
+```
+
+Demo accounts: `alice@example.com`, `bob@example.com`, `chai@example.com`, `admin@example.com` (admin). In Swagger UI,
+paste the token into **Authorize**. With `Auth__Supabase__Url` set, real Supabase access tokens work too.

@@ -47,6 +47,11 @@ Postgres for this repo is on host port **5433**; JobTracker's uses 5432. Leave o
   migration (`MigrationTests` fails if the model and migrations differ). The seed mirrors the frontend's `seed.ts`:
   keep the ids in step with it.
 - Ids are strings (`EntityId`): Supabase UUIDs, seed ids, or 20-hex-character ids like the frontend's `newId()`.
+- **Auth:** `src/CmuExplore.API/Authentication`. The caller is `ICurrentUser` (token `sub`); admin checks use the
+  `Admin` policy, which reads `users.role` from the database. Every endpoint needs a token unless `[AllowAnonymous]`.
+  In tests, `factory.CreateClientFor(userId)` sends a Supabase-style token (`TestTokens`); seed users work as callers.
+- **JSON dates:** timestamps are ISO-8601 UTC (`ApiFormats.Timestamp`); post `date` is M/D/YYYY, event dates
+  YYYY-MM-DD and times HH:mm (`ApiFormats`).
 - Errors are RFC 7807 problem details. Throw `NotFoundException` (404), `ForbiddenException` (403) or
   `ConflictException` (409) from `Application/Common/Exceptions`; `GlobalExceptionHandler` maps them. A missing
   record is 404 (the client maps it to `undefined`).
@@ -56,7 +61,7 @@ Postgres for this repo is on host port **5433**; JobTracker's uses 5432. Leave o
 
 ## Conventions
 - **Secrets come only from environment variables.** Never commit real credentials, keys or connection strings.
-  The only credentials in the repo are the local Postgres ones in `docker-compose.yml` and
+  The only credentials in the repo are the local Postgres password and the dev token signing key in `docker-compose.yml` and
   `appsettings.Development.json`, and they must stay marked dev-only.
 - **Every setting is listed in `.env.example`** (and in README's configuration table). Add it there in the same
   change that introduces the setting.

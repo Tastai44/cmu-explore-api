@@ -1,3 +1,4 @@
+using CmuExplore.Application.Common.Interfaces;
 using CmuExplore.Domain.Entities;
 using CmuExplore.Infrastructure.Persistence.Converters;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,7 @@ namespace CmuExplore.Infrastructure.Persistence;
 /// The PostgreSQL database (BACKEND_PLAN.md §6). The frontend's nested lists (likes, comments, members, messages …)
 /// are tables here; deletes cascade in the database, as the browser store did by hand.
 /// </summary>
-public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : DbContext(options)
+public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : DbContext(options), IApplicationDbContext
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<Post> Posts => Set<Post>();

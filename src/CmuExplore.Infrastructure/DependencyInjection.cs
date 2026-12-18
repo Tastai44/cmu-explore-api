@@ -1,3 +1,4 @@
+using CmuExplore.Application.Common.Interfaces;
 using CmuExplore.Infrastructure.Persistence;
 using CmuExplore.Infrastructure.Persistence.Seed;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +31,8 @@ public static class DependencyInjection
                 npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
             })
             .UseSnakeCaseNamingConvention());
+
+        services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
 
         services.AddHealthChecks()
             .AddDbContextCheck<ApplicationDbContext>("database", tags: [HealthCheckTag]);

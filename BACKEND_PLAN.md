@@ -1,6 +1,6 @@
 # CMU Explore API: backend plan
 
-Status: **agreed; being built phase by phase.** Phases 0-1 are done. Changes made while building are marked "As built".
+Status: **agreed; being built phase by phase.** Phases 0-2 are done. Changes made while building are marked "As built".
 
 The frontend (`project_end_cmu_community`) already talks to its data through one contract, `DataApi` in
 `src/data/api.ts`. Today a temporary IndexedDB store in the browser implements it. This repo builds the real server
@@ -103,6 +103,20 @@ docker compose up -d --build         # database + API on http://localhost:8080
 
 **Roles:** `users.role = 'admin'` is checked on the server for every report endpoint. A user can never change their own role through `PATCH /users/{id}`.
 
+**As built (phase 2):**
+- One JWT bearer scheme trusts the Supabase issuer (keys from its JWKS endpoint, refreshed when a token names an
+  unknown key, plus the legacy HS256 secret if set) and, in Development only, the `cmu-explore-dev` issuer.
+- `POST /api/dev/token { email }` signs a 60-minute token for an account that already exists (e.g. a seeded one);
+  an unknown email is 404. Demo sign-up of *new* local accounts, and the demo "Google" account, therefore need a
+  decision in phase 6 (create them on the fly in Development, or seed them).
+- Every endpoint requires a signed-in user unless marked anonymous (`/health`, `/api/dev/token`, Swagger).
+  An anonymous request to a route that does not exist gets 401, not 404, so routes are not revealed to strangers.
+- `PUT /api/users/me` returns 201 when it creates the profile and 200 afterwards. Names come from the optional body
+  `{ firstName, lastName }`, then Supabase `user_metadata` (`given_name`/`family_name`, then `full_name`/`name`),
+  then the email prefix; new profiles get the frontend defaults (faculty "None", photos "default.png").
+- The admin policy reads `users.role` from the database on every request; the token's own `role` claim
+  (`authenticated`) is ignored.
+
 ---
 
 ## 6. Data model (PostgreSQL)
@@ -154,6 +168,11 @@ Notes:
     (the JSON puts the group id back).
   - A seed post's `date` is its day in Asia/Bangkok time (the seed users are in Chiang Mai).
 - **Dates:** the frontend stores some dates as display strings (`createAt` like "18/12/2026, 12:59:27", `date` as `M/D/YYYY`). The database stores real `timestamptz`/`date` values, and the API keeps returning the old fields in their old formats until the frontend moves to ISO everywhere.
+  - **As built:** every *timestamp* field (`createAt`, `createdAt`, `dateCreated`, `timestamp`, `savedAt`,
+    `updateAt` …) is returned as ISO-8601 UTC with milliseconds, like `toISOString()`. The old locale strings depend
+    on each browser's locale, so the server cannot reproduce them; the frontend's `parseDate`/`timeLabel` read ISO.
+    Calendar fields keep their formats: a post's `date` is `M/D/YYYY`, event `startDate`/`endDate` are `YYYY-MM-DD`
+    and `startTime`/`endTime` are `HH:mm`.
 
 ---
 
