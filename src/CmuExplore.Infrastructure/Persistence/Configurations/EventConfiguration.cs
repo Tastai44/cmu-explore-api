@@ -87,9 +87,9 @@ internal sealed class EventParticipantConfiguration : IEntityTypeConfiguration<E
     public void Configure(EntityTypeBuilder<EventParticipant> builder)
     {
         builder.ToTable("event_participants");
-        builder.HasKey(p => new { p.EventId, p.UserId });
+        builder.HasKey(p => new { p.EventId, p.ParticipantId });
         builder.Property(p => p.EventId).IsId();
-        builder.Property(p => p.UserId).IsId();
-        builder.HasOne<User>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
+        builder.Property(p => p.ParticipantId).IsId(); // a user or group id, so no foreign key
+        builder.HasIndex(p => p.ParticipantId);
     }
 }

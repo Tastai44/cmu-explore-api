@@ -18,7 +18,7 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
         builder.Property(n => n.EventId).HasMaxLength(EntityId.MaxLength);
         builder.Property(n => n.ActionMessage).HasMaxLength(Limits.LongText).IsRequired();
         builder.Property(n => n.ActionById).IsId().IsRequired();
-        builder.Property(n => n.ActionToId).HasMaxLength(EntityId.MaxLength);
+        builder.Property(n => n.ActionTo).HasMaxLength(EntityId.MaxLength); // user or group id
         builder.Property(n => n.Status).HasMaxLength(Limits.Status).IsRequired();
         builder.Property(n => n.SourceId).HasMaxLength(EntityId.MaxLength);
         builder.Ignore(n => n.ContentId);
@@ -27,7 +27,6 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
         builder.HasOne<Post>().WithMany().HasForeignKey(n => n.PostId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Event>().WithMany().HasForeignKey(n => n.EventId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<User>().WithMany().HasForeignKey(n => n.ActionById).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<User>().WithMany().HasForeignKey(n => n.ActionToId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasMany(n => n.Recipients).WithOne().HasForeignKey(r => r.NotificationId).OnDelete(DeleteBehavior.Cascade);
 

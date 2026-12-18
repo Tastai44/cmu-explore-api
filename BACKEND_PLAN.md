@@ -1,6 +1,6 @@
 # CMU Explore API: backend plan
 
-Status: **agreed; being built phase by phase.** Phases 0-2 are done. Changes made while building are marked "As built".
+Status: **agreed; being built phase by phase.** Phases 0-3 are done. Changes made while building are marked "As built".
 
 The frontend (`project_end_cmu_community`) already talks to its data through one contract, `DataApi` in
 `src/data/api.ts`. Today a temporary IndexedDB store in the browser implements it. This repo builds the real server
@@ -199,6 +199,20 @@ Conventions:
 - **`PATCH` takes an allow-list per resource.** Today the generic `update(id, patch)` lets the browser overwrite anything, such as `likes`, `owner` or `userRole`. On the server, each resource accepts only its editable fields, and lists like likes and comments change only through their own sub-routes.
 - **Client-supplied ids** (the frontend's `newId()`) are accepted on create if they're well-formed and unused, so existing frontend code keeps working.
 
+**As built (phase 3, reads):**
+- Every list in the table has its `GET`, plus one-item reads: `GET /api/users/{id}`, `/api/posts/{id}`,
+  `/api/events/{id}`, `/api/groups/{id}`, `/api/conversations/direct/{id}`, `GET /api/conversations/group?participant=&groupId=`
+  and `/api/conversations/group/{id}`, `/api/notifications/{id}`, `GET /api/message-notifications?receiverId=` and
+  `/{id}`, `GET /api/group-message-notifications?receiverId=&groupId=` and `/{id}`.
+- Orders follow `repositories.ts`: posts, events (`sort=created`), groups and notifications newest first; events
+  `sort=startDate` latest start first; users by sign-up, or `sort=firstName_desc`; conversations by last message.
+  `uids` takes `a,b` or repeated `uids=`. An unknown `sort` or a bad date is a `400` validation problem.
+- Optional fields that are empty (`updateAt`, `groupId`, `groupName` …) are left out of the JSON, not sent as `null`.
+- Post and event `participants` hold user **or group** ids (the frontend shares to groups), so they have no
+  foreign key to users; neither has `notifications.action_to` (renamed from `action_to_id`). Migration
+  `ParticipantsMayBeGroups`.
+- `reportPost` / `reportEvent` list every report for admins and only the caller's own reports for everyone else.
+
 ---
 
 ## 8. Authorization rules (enforced on the server)
@@ -212,6 +226,18 @@ Conventions:
 - **Notifications:** you only read and mark your own, and `actionBy` is always the caller.
 - **Profiles:** you edit only your own, and never `role`, `email` or `id`.
 - **Privacy:** `GET /users` returns public profile fields. Email is only returned to the user themselves and to admins.
+
+**As built (phase 3, reads):**
+- Admins see every post and event (they review reports). Events follow the same rule as posts.
+- Group posts: members always see them; others only when the group is public *and* the post's status allows it.
+  Groups themselves are listed for everyone (the UI shows private groups with a lock); a private group hides its
+  posts and chat.
+- Group chats are readable by their participants and by the group's members (the frontend adds members to a
+  chat's participants lazily). Direct chats only by their two participants.
+- Notifications are readable by their recipients and by the person who acted (the frontend looks those up by
+  `contentId` to undo an action). `receiverId` lists every recipient for the actor and only the caller for a
+  recipient; `isRead` is the caller's own state.
+- Anything the caller may not see is `404`, not `403`, so ids of private content don't leak.
 
 ---
 

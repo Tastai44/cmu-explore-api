@@ -286,16 +286,16 @@ namespace CmuExplore.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("event_id");
 
-                    b.Property<string>("UserId")
+                    b.Property<string>("ParticipantId")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
-                        .HasColumnName("user_id");
+                        .HasColumnName("participant_id");
 
-                    b.HasKey("EventId", "UserId")
+                    b.HasKey("EventId", "ParticipantId")
                         .HasName("pk_event_participants");
 
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_event_participants_user_id");
+                    b.HasIndex("ParticipantId")
+                        .HasDatabaseName("ix_event_participants_participant_id");
 
                     b.ToTable("event_participants", (string)null);
                 });
@@ -650,10 +650,10 @@ namespace CmuExplore.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(10000)")
                         .HasColumnName("action_message");
 
-                    b.Property<string>("ActionToId")
+                    b.Property<string>("ActionTo")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
-                        .HasColumnName("action_to_id");
+                        .HasColumnName("action_to");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone")
@@ -685,9 +685,6 @@ namespace CmuExplore.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ActionById")
                         .HasDatabaseName("ix_notifications_action_by_id");
-
-                    b.HasIndex("ActionToId")
-                        .HasDatabaseName("ix_notifications_action_to_id");
 
                     b.HasIndex("CreatedAtUtc")
                         .HasDatabaseName("ix_notifications_created_at_utc");
@@ -898,16 +895,16 @@ namespace CmuExplore.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("post_id");
 
-                    b.Property<string>("UserId")
+                    b.Property<string>("ParticipantId")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
-                        .HasColumnName("user_id");
+                        .HasColumnName("participant_id");
 
-                    b.HasKey("PostId", "UserId")
+                    b.HasKey("PostId", "ParticipantId")
                         .HasName("pk_post_participants");
 
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_post_participants_user_id");
+                    b.HasIndex("ParticipantId")
+                        .HasDatabaseName("ix_post_participants_participant_id");
 
                     b.ToTable("post_participants", (string)null);
                 });
@@ -1209,13 +1206,6 @@ namespace CmuExplore.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_event_participants_events_event_id");
-
-                    b.HasOne("CmuExplore.Domain.Entities.User", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_event_participants_users_user_id");
                 });
 
             modelBuilder.Entity("CmuExplore.Domain.Entities.EventReport", b =>
@@ -1370,12 +1360,6 @@ namespace CmuExplore.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_notifications_users_action_by_id");
 
-                    b.HasOne("CmuExplore.Domain.Entities.User", null)
-                        .WithMany()
-                        .HasForeignKey("ActionToId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_notifications_users_action_to_id");
-
                     b.HasOne("CmuExplore.Domain.Entities.Event", null)
                         .WithMany()
                         .HasForeignKey("EventId")
@@ -1464,13 +1448,6 @@ namespace CmuExplore.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_post_participants_posts_post_id");
-
-                    b.HasOne("CmuExplore.Domain.Entities.User", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_post_participants_users_user_id");
                 });
 
             modelBuilder.Entity("CmuExplore.Domain.Entities.PostReport", b =>

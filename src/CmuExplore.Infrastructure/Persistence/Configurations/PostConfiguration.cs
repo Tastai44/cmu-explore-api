@@ -103,9 +103,9 @@ internal sealed class PostParticipantConfiguration : IEntityTypeConfiguration<Po
     public void Configure(EntityTypeBuilder<PostParticipant> builder)
     {
         builder.ToTable("post_participants");
-        builder.HasKey(p => new { p.PostId, p.UserId });
+        builder.HasKey(p => new { p.PostId, p.ParticipantId });
         builder.Property(p => p.PostId).IsId();
-        builder.Property(p => p.UserId).IsId();
-        builder.HasOne<User>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
+        builder.Property(p => p.ParticipantId).IsId(); // a user or group id, so no foreign key
+        builder.HasIndex(p => p.ParticipantId);
     }
 }

@@ -48,7 +48,7 @@ public class EntityRuleTests
     {
         var post = Post.Create("p1", "owner", "Hi", "#tag", Visibility.Public, new DateOnly(2026, 12, 18), Now);
 
-        Assert.Equal(["owner"], post.Participants.Select(p => p.UserId));
+        Assert.Equal(["owner"], post.Participants.Select(p => p.ParticipantId));
         Assert.True(post.AddLike("u2", Now));
         Assert.False(post.AddLike("u2", Now));
         Assert.Single(post.Likes);
@@ -63,7 +63,7 @@ public class EntityRuleTests
         post.AddShare("s2", "owner", "u2", "Friend", "u2", Now);
 
         Assert.Equal(2, post.Shares.Count);
-        Assert.Equal(["owner", "u2"], post.Participants.Select(p => p.UserId));
+        Assert.Equal(["owner", "u2"], post.Participants.Select(p => p.ParticipantId));
     }
 
     [Fact]

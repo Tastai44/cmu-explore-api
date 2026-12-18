@@ -30,3 +30,12 @@ public static class ApiJson
         return problem;
     }
 }
+
+public static class ApiReads
+{
+    public static async Task<JsonElement> GetJsonAsync(this HttpClient client, string url, HttpStatusCode expected = HttpStatusCode.OK) =>
+        await (await client.GetAsync(url)).ReadJsonAsync(expected);
+
+    public static string[] Strings(this JsonElement array, string? property = null) =>
+        array.EnumerateArray().Select(e => (property is null ? e : e.GetProperty(property)).GetString()!).ToArray();
+}

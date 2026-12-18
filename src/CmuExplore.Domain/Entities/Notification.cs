@@ -14,7 +14,8 @@ public class Notification
     public string? EventId { get; private set; }
     public string ActionMessage { get; private set; } = "";
     public string ActionById { get; private set; } = null!;
-    public string? ActionToId { get; private set; }
+    /// <summary>Who the action was aimed at: a user id or, for a share to a group, a group id. Not a foreign key.</summary>
+    public string? ActionTo { get; private set; }
     /// <summary>A copy of the content's visibility when the notification was made (e.g. "Public", "Private").</summary>
     public string Status { get; private set; } = "";
     /// <summary>The comment or share that caused it, so undoing that action removes exactly this notification.</summary>
@@ -45,7 +46,7 @@ public class Notification
             EventId = eventId,
             ActionMessage = Guard.Text(d.ActionMessage, nameof(ActionMessage), Limits.LongText),
             ActionById = Guard.Id(d.ActionById, nameof(ActionById)),
-            ActionToId = Guard.OptionalId(d.ActionToId, nameof(ActionToId)),
+            ActionTo = Guard.OptionalId(d.ActionTo, nameof(ActionTo)),
             Status = Guard.Text(d.Status, nameof(Status), Limits.Status),
             SourceId = Guard.OptionalId(d.SourceId, nameof(SourceId)),
             CreatedAtUtc = Guard.Utc(atUtc),
@@ -69,7 +70,7 @@ public class Notification
 public sealed record NotificationDetails(
     string ActionMessage,
     string ActionById,
-    string? ActionToId,
+    string? ActionTo,
     string Status,
     IEnumerable<string> RecipientIds,
     string? SourceId = null);

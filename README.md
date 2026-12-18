@@ -6,8 +6,8 @@ repo), so the frontend can switch from its temporary in-browser store to this AP
 
 The plan, the data model, the routes and the build phases are in [BACKEND_PLAN.md](BACKEND_PLAN.md).
 
-> **Status: phase 2 (auth).** The API migrates and seeds PostgreSQL in development, validates Supabase tokens,
-> has a dev-only sign-in for the demo accounts, and creates profiles. Resource endpoints come in phases 3-5.
+> **Status: phase 3 (reads).** The API migrates and seeds PostgreSQL in development, validates Supabase tokens,
+> has a dev-only sign-in for the demo accounts, creates profiles and serves every read route. Writes come in phase 4.
 
 ## Requirements
 
@@ -72,7 +72,21 @@ dotnet test     # the integration tests start their own PostgreSQL container, so
 | `POST /api/dev/token` `{ email }` | public | **Development only.** A 60-minute bearer token for an existing account (e.g. `alice@example.com`) |
 | `PUT /api/users/me` `{ firstName?, lastName? }` | token | Creates the caller's profile on first sign-in (201) or returns it (200); marks them active |
 
-The resource routes (users, posts, events, groups, chats, notifications, files) come in later phases, under
+Read routes (all need a token; the caller only gets what they may see, see BACKEND_PLAN.md §8):
+
+| Route | Filters |
+|---|---|
+| `GET /api/users`, `/api/users/{id}` | `uids` (comma-separated or repeated), `excludeUid`, `sort=firstName_desc` |
+| `GET /api/posts`, `/api/posts/{id}` | `owner`, `participant`, `groupId`, `hashTagTopic`, `date`, `dateFrom`, `dateTo` (M/D/YYYY) |
+| `GET /api/events`, `/api/events/{id}` | `owner`, `topic`, `sort=created` or `startDate` |
+| `GET /api/groups`, `/api/groups/{id}`, `/api/groups/{id}/messages` | `member`, `hostId` |
+| `GET /api/conversations/direct`, `/direct/{id}` | `participant` |
+| `GET /api/conversations/group`, `/group/{id}` | `participant`, `groupId` |
+| `GET /api/notifications`, `/{id}` | `receiverId`, `contentId` |
+| `GET /api/message-notifications`, `/{id}` | `receiverId` |
+| `GET /api/group-message-notifications`, `/{id}` | `receiverId`, `groupId` |
+
+Writes (phase 4) and files (phase 5) come later, under
 `/api`; see BACKEND_PLAN.md §7.
 
 ## Configuration

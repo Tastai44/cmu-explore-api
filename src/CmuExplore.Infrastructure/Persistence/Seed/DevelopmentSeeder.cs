@@ -104,7 +104,7 @@ public sealed class DevelopmentSeeder(ApplicationDbContext db, TimeProvider cloc
         var liked = Notification.ForPost("seed-noti-1", post1.Id, new NotificationDetails(
             ActionMessage: $"liked {post1.Caption}",
             ActionById: bob.Id,
-            ActionToId: null,
+            ActionTo: null,
             Status: "Public",
             RecipientIds: [alice.Id]), Ago(0, 1));
 

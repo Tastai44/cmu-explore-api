@@ -114,10 +114,11 @@ public class Post
 
     public bool RemoveReport(string reportId) => _reports.RemoveAll(r => r.Id == reportId) > 0;
 
-    public void AddParticipant(string userId)
+    /// <summary>A user or a group the post was shared with (the frontend puts group ids here too).</summary>
+    public void AddParticipant(string participantId)
     {
-        if (!_participants.Any(p => p.UserId == userId))
-            _participants.Add(new PostParticipant(Id, Guard.Id(userId, nameof(PostParticipant.UserId))));
+        if (!_participants.Any(p => p.ParticipantId == participantId))
+            _participants.Add(new PostParticipant(Id, Guard.Id(participantId, nameof(PostParticipant.ParticipantId))));
     }
 }
 
@@ -167,8 +168,9 @@ public class PostReport(string id, string postId, string reporterId, string reas
     public DateTime CreatedAtUtc { get; private set; } = createdAtUtc;
 }
 
-public class PostParticipant(string postId, string userId)
+/// <summary>The frontend's <c>participants</c> entry: the owner, or a user or group id the post was shared with.</summary>
+public class PostParticipant(string postId, string participantId)
 {
     public string PostId { get; private set; } = postId;
-    public string UserId { get; private set; } = userId;
+    public string ParticipantId { get; private set; } = participantId;
 }

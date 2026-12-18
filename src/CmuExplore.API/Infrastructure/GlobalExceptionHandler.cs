@@ -1,5 +1,6 @@
 using CmuExplore.Application.Common.Exceptions;
 using CmuExplore.Domain.Common;
+using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +19,11 @@ public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetails
     {
         ProblemDetails? problem = exception switch
         {
+            ValidationException ex => new ValidationProblemDetails(ToErrors(ex))
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "One or more validation errors occurred.",
+            },
             UnauthorizedException ex => Problem(StatusCodes.Status401Unauthorized, "Unauthorized.", ex.Message),
             ForbiddenException ex => Problem(StatusCodes.Status403Forbidden, "Forbidden.", ex.Message),
             NotFoundException ex => Problem(StatusCodes.Status404NotFound, "Resource not found.", ex.Message),
@@ -45,6 +51,15 @@ public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetails
             Exception = exception,
         });
     }
+
+    private static Dictionary<string, string[]> ToErrors(ValidationException ex) =>
+        ex.Errors
+            .GroupBy(e => CamelCasePath(e.PropertyName))
+            .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).Distinct().ToArray());
+
+    // "Comments[0].Text" -> "comments[0].text", to match the JSON property names clients send.
+    private static string CamelCasePath(string path) =>
+        string.Join('.', path.Split('.').Select(p => p.Length == 0 ? p : char.ToLowerInvariant(p[0]) + p[1..]));
 
     private static ProblemDetails Problem(int status, string title, string detail) =>
         new() { Status = status, Title = title, Detail = detail };

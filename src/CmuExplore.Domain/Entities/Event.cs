@@ -84,8 +84,8 @@ public class Event
             Guard.Text(shareTo, nameof(EventShare.ShareTo), EntityId.MaxLength),
             Guard.Text(status, nameof(EventShare.Status), Limits.Status), Guard.Utc(atUtc));
         _shares.Add(share);
-        if (!_participants.Any(p => p.UserId == participantId))
-            _participants.Add(new EventParticipant(Id, Guard.Id(participantId, nameof(EventParticipant.UserId))));
+        if (!_participants.Any(p => p.ParticipantId == participantId))
+            _participants.Add(new EventParticipant(Id, Guard.Id(participantId, nameof(EventParticipant.ParticipantId))));
         return share;
     }
 
@@ -141,8 +141,9 @@ public class EventReport(string id, string eventId, string reporterId, string re
     public DateTime CreatedAtUtc { get; private set; } = createdAtUtc;
 }
 
-public class EventParticipant(string eventId, string userId)
+/// <summary>The owner, or a user or group id the event was shared with.</summary>
+public class EventParticipant(string eventId, string participantId)
 {
     public string EventId { get; private set; } = eventId;
-    public string UserId { get; private set; } = userId;
+    public string ParticipantId { get; private set; } = participantId;
 }

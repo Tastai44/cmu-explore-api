@@ -10,7 +10,12 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services
     .AddControllers(options => options.Filters.Add(new ProblemJsonResultFilter()))
-    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        // Optional fields in the frontend interfaces (updateAt?, groupId? …) are left out rather than sent as null.
+        options.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+    })
     .ConfigureApplicationPartManager(parts =>
     {
         // Development-only controllers (POST /api/dev/token) don't exist in any other environment.
