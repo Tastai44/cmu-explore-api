@@ -118,7 +118,8 @@ nothing secret is committed. The only credentials in the repo are the local dev-
 | `Cors__AllowedOrigins__0` (`__1` …) | `http://localhost:5173` | Browser origins allowed to call the API |
 | `Database__MigrateOnStartup` | `false` (`true` in Development and compose) | Apply pending migrations at startup |
 | `Database__SeedOnStartup` | `false` (`true` in Development and compose) | Load the sample data into an empty database (ignored in Production) |
-| `Auth__Supabase__Url` | none (required outside Development) | Supabase project URL; tokens are checked against its issuer and JWKS |
+| `Auth__Supabase__Url` | none (required outside Development) | Supabase project URL; tokens are checked against its issuer and JWKS (RS256 or ES256 keys) |
+| `SUPABASE_URL` (compose only) | empty | Fills `Auth__Supabase__Url` for the compose stack; set it in a gitignored `.env` |
 | `Auth__Supabase__JwtSecret` | empty | Legacy HS256 JWT secret, for projects that still use it |
 | `Auth__Supabase__Audience` | `authenticated` | Expected token audience |
 | `Auth__DevToken__SigningKey` | dev-only value (Development only) | Signs `/api/dev/token` tokens; ignored elsewhere |

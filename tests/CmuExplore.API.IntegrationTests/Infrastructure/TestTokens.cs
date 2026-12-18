@@ -9,7 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 namespace CmuExplore.API.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Makes tokens the way Supabase does: RS256 with a key published in the project's JWKS (here a local RSA key that
+/// Makes tokens the way Supabase does: RS256 or ES256 with a key published in the project's JWKS (here local keys that
 /// the factory installs in place of the real JWKS endpoint), or HS256 with the legacy JWT secret.
 /// </summary>
 public static class TestTokens
@@ -22,11 +22,15 @@ public static class TestTokens
 
     private static readonly RsaSecurityKey JwksKey = new(RSA.Create(2048)) { KeyId = "test-jwks-key" };
 
+    /// <summary>An ES256 (P-256) key, the kind new Supabase projects sign with.</summary>
+    public static readonly ECDsaSecurityKey EcJwksKey = new(ECDsa.Create(ECCurve.NamedCurves.nistP256)) { KeyId = "test-jwks-ec-key" };
+
     /// <summary>What the factory serves instead of https://test-project.supabase.co/auth/v1/.well-known/jwks.json.</summary>
     public static OpenIdConnectConfiguration JwksConfiguration()
     {
         var configuration = new OpenIdConnectConfiguration { Issuer = Issuer };
         configuration.SigningKeys.Add(JwksKey);
+        configuration.SigningKeys.Add(EcJwksKey);
         return configuration;
     }
 
