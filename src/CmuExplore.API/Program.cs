@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using CmuExplore.API.Authentication;
+using CmuExplore.API.Cli;
 using CmuExplore.API.Infrastructure;
 using CmuExplore.Application;
 using CmuExplore.Infrastructure;
@@ -43,6 +44,13 @@ builder.Services.AddSingleton<CmuExplore.Application.Common.Interfaces.IChangePu
 builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
+
+// `migrate`, `grant-admin <email>`, `revoke-admin <email>`: run once with the API's settings and exit (see MaintenanceCommands).
+if (MaintenanceCommands.IsCommand(args))
+    return await MaintenanceCommands.RunAsync(app.Services, args, Console.Out);
+
+if (app.Environment.IsProduction() && CorsSetup.OnlyLocalOrigins(app.Configuration))
+    app.Logger.LogWarning("Cors:AllowedOrigins only lists localhost origins; set Cors__AllowedOrigins__0 to the deployed frontend.");
 
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
@@ -94,5 +102,6 @@ app.MapHealthChecks("/health", new HealthCheckOptions
 }).AllowAnonymous();
 
 app.Run();
+return 0;
 
 public partial class Program; // Exposed for WebApplicationFactory in integration tests.

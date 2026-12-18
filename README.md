@@ -125,6 +125,8 @@ nothing secret is committed. The only credentials in the repo are the local dev-
 | `Auth__DevToken__LifetimeMinutes` | `60` | Dev token lifetime |
 | `Storage__LocalPath` | `data/files` (`/app/data/files` in compose) | Folder for uploaded images; relative to the content root |
 | `Storage__PublicBaseUrl` | empty (from the request) | Base URL for image links in `GET /api/files`, when behind a proxy |
+| `ASPNETCORE_FORWARDEDHEADERS_ENABLED` | `false` | Behind a TLS-terminating proxy (every PaaS host): trust `X-Forwarded-Proto/For`, so image links are `https://` and HTTPS redirection works |
+| `Logging__Console__FormatterName` | `simple` | `json` for one JSON log line per entry (log collectors) |
 
 ## Errors
 
@@ -156,3 +158,23 @@ curl -X PUT http://localhost:8080/api/users/me -H "Authorization: Bearer <access
 
 Demo accounts: `alice@example.com`, `bob@example.com`, `chai@example.com`, `admin@example.com` (admin). In Swagger UI,
 paste the token into **Authorize**. With `Auth__Supabase__Url` set, real Supabase access tokens work too.
+
+## Maintenance commands
+
+The API binary also runs one-off commands with the same settings, then exits (no web server):
+
+```sh
+dotnet run --project src/CmuExplore.API -- migrate            # apply pending migrations
+docker compose run --rm --no-deps api grant-admin alice@example.com
+docker run --rm --env-file prod.env <image> migrate           # a release / pre-deploy step in production
+docker run --rm --env-file prod.env <image> grant-admin you@cmu.ac.th
+```
+
+`migrate` applies pending migrations. `grant-admin <email>` / `revoke-admin <email>` change an existing profile's role
+(the person must have signed in once). A production database has no seed, so `grant-admin` makes its first admin.
+
+## CI
+
+`.github/workflows/ci.yml` restores, builds with warnings as errors, runs every test (Testcontainers uses the runner's
+Docker) and builds the image, on pushes to `main` and on pull requests. It starts running once the repo is pushed to GitHub.
+Deployment is planned in BACKEND_PLAN.md §13.

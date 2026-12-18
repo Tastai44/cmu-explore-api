@@ -67,6 +67,9 @@ public class User
 
     public void SetActive(bool isActive) => IsActive = isActive;
 
+    /// <summary>Changes the role (the `grant-admin` / `revoke-admin` commands; never from a request).</summary>
+    public void SetRole(UserRole role) => Role = Guard.DefinedEnum(role, nameof(Role));
+
     /// <summary>Adds this user's side of a friendship. Returns false if it already exists.</summary>
     public bool AddFriend(string friendId, DateTime atUtc)
     {

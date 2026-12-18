@@ -20,6 +20,7 @@ dotnet run --project src/CmuExplore.API      # http://localhost:5080 (Developmen
 docker compose up -d --build                 # database + API on http://localhost:8080
 curl http://localhost:8080/health            # -> Healthy
 docker compose down                          # stop (add -v to delete the database and image volumes and reseed)
+dotnet run --project src/CmuExplore.API -- migrate               # also: grant-admin <email>, revoke-admin <email> (API/Cli)
 
 # Migrations (dotnet tool restore once). The app runs in Development so it finds the dev connection string.
 dotnet ef migrations add <Name> --project src/CmuExplore.Infrastructure --startup-project src/CmuExplore.API --output-dir Persistence/Migrations -- --environment Development
@@ -61,6 +62,8 @@ Postgres for this repo is on host port **5433**; JobTracker's uses 5432. Leave o
 - **Live updates:** `ChangePublishingInterceptor` (Infrastructure) maps saved entities to the frontend's table names and
   publishes them through `IChangePublisher` (`API/Realtime`, SignalR hub `/api/hubs/changes`). A new entity type needs
   a line in its `TablesFor` switch, including the tables its database cascades reach.
+- **Deploy (phase 8, BACKEND_PLAN.md §13):** production runs `migrate` as a release step (never seeds) and makes admins with
+  `grant-admin`. Behind a proxy set `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`. CI is `.github/workflows/ci.yml`.
 - Swagger UI and the OpenAPI document exist in Development only. `/api/dev/token` (phase 2) exists in Development
   only. The seed never runs in Production.
 

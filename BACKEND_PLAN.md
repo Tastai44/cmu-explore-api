@@ -1,6 +1,6 @@
 # CMU Explore API: backend plan
 
-Status: **agreed; being built phase by phase.** Phases 0-7 are done (the frontend parts of 6 and 7 are in the frontend repo, branch `feature/http-data-api`); phase 8 has its own plan. Changes made while building are marked "As built".
+Status: **agreed; being built phase by phase.** Phases 0-7 are done (the frontend parts of 6 and 7 are in the frontend repo, branch `feature/http-data-api`); phase 8 is planned in §13 (8a done, 8b waits on hosting decisions). Changes made while building are marked "As built".
 
 The frontend (`project_end_cmu_community`) already talks to its data through one contract, `DataApi` in
 `src/data/api.ts`. Today a temporary IndexedDB store in the browser implements it. This repo builds the real server
@@ -358,7 +358,7 @@ Each phase ends with build + tests passing, a short report, and a commit message
 | **5. Files** | Upload, list and serve images; local disk in dev; size and type limits (images ≤ 10 MB; HEIC accepted) | Avatars, covers and post photos upload and show |
 | **6. Frontend switch** | `src/data/http`, polling `watch*`, auth token, env switch; full QA pass in the frontend | The whole app works against the API with no UI changes |
 | **7. Live updates** | SignalR hub sending "table X changed" events; the frontend re-fetches on them instead of polling | Two browsers see each other's posts and messages within a second |
-| **8. Deploy (later)** | Hosted Postgres, file storage, hosted API, CI workflow, production settings | Separate plan once 0-7 are done |
+| **8. Deploy** | Hosted Postgres, file storage, hosted API, CI workflow, production settings | Planned in §13: 8a (host-neutral) done; 8b waits on the hosting decisions |
 
 ---
 
@@ -379,3 +379,57 @@ Each phase ends with build + tests passing, a short report, and a commit message
 2. **GitHub remote:** the GitHub CLI isn't installed here. Do you want to create an empty repo on GitHub yourself and give me the URL, or keep it local for now?
 3. **Local sign-in:** option A (dev token endpoint, demo accounts keep working) or option B (real Supabase project from day one)? I recommend A.
 4. **Local file storage:** local disk volume (simplest, recommended), or MinIO in Docker (S3-compatible, closer to a hosted setup)?
+
+---
+
+## 13. Phase 8 plan: deploy
+
+Goal: the frontend on a public HTTPS URL, signing in with the real Supabase project, talking to the API on a public
+HTTPS URL, with data in a hosted PostgreSQL and images in durable storage. Single API instance (SignalR without a
+backplane), small free or low-cost tiers.
+
+### 8a. Host-neutral work (done)
+
+- **Maintenance commands** in the API binary (`API/Cli/MaintenanceCommands.cs`): `migrate` (a release / pre-deploy
+  step, so production keeps `Database__MigrateOnStartup=false`), and `grant-admin` / `revoke-admin <email>` (production
+  has no seed, so this makes the first admin after they sign in once). Domain: `User.SetRole`. Tests: `MaintenanceCommandTests`.
+- **Behind a proxy:** `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` (built into ASP.NET Core) makes the API trust
+  `X-Forwarded-Proto/For/Host`, so image links are `https://…` and HTTPS redirection doesn't loop. Tests: `ProxySettingsTests`.
+- **Production warnings:** a warning at startup when `Cors:AllowedOrigins` only lists localhost. (Missing Supabase or
+  database settings already stop the app at startup.)
+- **CI:** `.github/workflows/ci.yml` builds with `-warnaserror`, runs all tests (Testcontainers on the runner's Docker)
+  and builds the image. It runs once the repo is on GitHub.
+- **Docs:** `.env.example` and README list `ASPNETCORE_FORWARDEDHEADERS_ENABLED`, `Logging__Console__FormatterName`,
+  the commands and CI.
+
+### Target setup (recommended)
+
+| Part | Recommendation | Alternatives |
+|---|---|---|
+| Database | **Supabase PostgreSQL** (same project as auth; the API connects through the session pooler on port 5432, `SSL Mode=Require`) | Neon, Azure Database for PostgreSQL, the host's managed Postgres |
+| Images | **Supabase Storage** through its S3-compatible endpoint: a new `S3FileStorage : IFileStorage` (AWSSDK.S3), private bucket, the API keeps serving `GET /api/files/{name}` | A persistent disk on the API host (no code change, but tied to one machine), Cloudflare R2, Azure Blob |
+| API | **A Docker web service** with WebSockets and HTTPS: Render, Fly.io or Azure Container Apps. The image from CI, `migrate` as the release / pre-deploy command, `/health` as the health check | Any container host |
+| Frontend | **Static hosting** (Vercel, Netlify or Cloudflare Pages) with `VITE_API_URL` and the `VITE_SUPABASE_*` values, SPA fallback to `index.html` | Same host as the API |
+| CI/CD | GitHub Actions: CI on every push (done); on `main`, push the image to GitHub Container Registry and trigger the host's deploy | The host's own Git integration |
+
+### 8b. After the decisions (to do)
+
+1. Push the repo to GitHub (needs the remote, §12.2) so CI runs.
+2. If images go to object storage: `S3FileStorage` (`Storage:Provider` = `Local` | `S3`, plus endpoint, region,
+   bucket, access key, secret key), tests against MinIO in Testcontainers, settings in `.env.example` and README.
+3. A deploy workflow (image to GHCR, deploy hook) and the host's config file (`render.yaml` or `fly.toml` …), with every
+   secret as a host secret.
+4. Production settings: `ASPNETCORE_ENVIRONMENT=Production`, connection string, `Auth__Supabase__Url`,
+   `Cors__AllowedOrigins__0` = the frontend URL, `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, storage settings, `Logging__Console__FormatterName=json`.
+5. Supabase dashboard (by you): Site URL and redirect URLs = the frontend URL; Google provider redirect.
+6. First deploy: `migrate`, start, `/health`, sign in, `grant-admin` for the first admin, then a smoke test of the main
+   screens and live updates.
+
+### Decisions needed (8b)
+
+1. Database host (recommended: Supabase Postgres).
+2. Image storage: object storage (recommended: Supabase Storage via S3) or a disk on the API host.
+3. API host: Render, Fly.io, Azure Container Apps, or another.
+4. GitHub remote for this repo (and whether the frontend gets the same CI).
+
+Creating accounts, projects, secrets and DNS on these services is done by you; Claude writes the code and config.
