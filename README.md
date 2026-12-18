@@ -1,0 +1,91 @@
+# CMU Explore API
+
+The backend for **CMU Explore**, a student social network. It is an ASP.NET Core (.NET 9) HTTP API backed by
+PostgreSQL. It implements the frontend's `DataApi` contract (`src/data/api.ts` in the `project_end_cmu_community`
+repo), so the frontend can switch from its temporary in-browser store to this API without UI changes.
+
+The plan, the data model, the routes and the build phases are in [BACKEND_PLAN.md](BACKEND_PLAN.md).
+
+> **Status: phase 0 (scaffold).** The API starts, checks its database, and has the shared setup (errors, CORS,
+> OpenAPI). It has no resource endpoints yet.
+
+## Requirements
+
+- .NET SDK 9.0.306 (pinned in `global.json`; later 9.0.3xx feature bands also work)
+- Docker Desktop (for PostgreSQL, the compose stack and the integration tests)
+
+## Run it
+
+**Everything in Docker** (database + API):
+
+```sh
+docker compose up -d --build
+curl http://localhost:8080/health     # -> Healthy
+```
+
+- API: http://localhost:8080 (Swagger UI at http://localhost:8080/swagger)
+- PostgreSQL: `localhost:5433`, database/user `cmu_explore`, password `cmu_explore_dev` (dev-only)
+
+**API from source, database in Docker** (for debugging):
+
+```sh
+docker compose up -d postgres
+dotnet run --project src/CmuExplore.API   # http://localhost:5080, Swagger UI at /swagger
+```
+
+`dotnet run` uses the `Development` environment and the dev-only connection string in
+`src/CmuExplore.API/appsettings.Development.json`.
+
+**Stop:**
+
+```sh
+docker compose down        # keeps the database volume
+docker compose down -v     # also deletes the database volume
+```
+
+## Build and test
+
+```sh
+dotnet build
+dotnet test     # the integration tests start their own PostgreSQL container, so Docker must be running
+```
+
+## Endpoints
+
+| Route | Auth | What |
+|---|---|---|
+| `GET /health` | public | `200 Healthy` when the API is up and PostgreSQL answers, `503 Unhealthy` otherwise |
+| `GET /swagger`, `GET /openapi/v1.json` | public | Swagger UI and the OpenAPI document, **Development only** |
+
+The resource routes (users, posts, events, groups, chats, notifications, files) come in later phases; see
+BACKEND_PLAN.md §7.
+
+## Configuration
+
+Every setting is listed in [.env.example](.env.example). Real values come only from environment variables;
+nothing secret is committed. The only credentials in the repo are the local dev-only Postgres ones in
+`docker-compose.yml` and `appsettings.Development.json`.
+
+| Setting | Default | Purpose |
+|---|---|---|
+| `ASPNETCORE_ENVIRONMENT` | `Production` (image), `Development` (compose, `dotnet run`) | Development turns on Swagger UI |
+| `ConnectionStrings__CmuExploreDb` | dev-only local value | PostgreSQL connection string |
+| `Cors__AllowedOrigins__0` (`__1` …) | `http://localhost:5173` | Browser origins allowed to call the API |
+
+## Errors
+
+Every error response is RFC 7807 problem details (`application/problem+json`) with `status`, `title`, `traceId`
+and, where useful, `detail`. Exception details are never sent to the client.
+
+## Layout
+
+```
+src/
+  CmuExplore.Domain/          entities and domain rules (no EF, no ASP.NET)
+  CmuExplore.Application/     use cases, DTOs matching the frontend interfaces, authorization rules
+  CmuExplore.Infrastructure/  EF Core DbContext, migrations, seed, file storage
+  CmuExplore.API/             controllers, error handling, CORS, OpenAPI, health check
+tests/
+  CmuExplore.Application.Tests/       unit tests
+  CmuExplore.API.IntegrationTests/    WebApplicationFactory + Testcontainers PostgreSQL
+```

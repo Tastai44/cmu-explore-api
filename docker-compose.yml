@@ -1,0 +1,42 @@
+# Local development stack.
+#   docker compose up -d postgres   # just the database, for `dotnet run --project src/CmuExplore.API`
+#   docker compose up -d --build    # database + API on http://localhost:8080
+#
+# DEV-ONLY CREDENTIALS: the Postgres user and password below exist only for this local stack (the database is
+# reachable on localhost:5433 only). Never reuse them anywhere else; real settings come from environment
+# variables, listed in .env.example.
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: cmu-explore-postgres
+    environment:
+      POSTGRES_DB: cmu_explore
+      POSTGRES_USER: cmu_explore         # dev-only
+      POSTGRES_PASSWORD: cmu_explore_dev # dev-only
+    ports:
+      - "127.0.0.1:5433:5432" # 5433 on the host: JobTracker's Postgres uses 5432
+    volumes:
+      - cmu-explore-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cmu_explore -d cmu_explore"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    image: cmu-explore-api:local
+    container_name: cmu-explore-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Development: Swagger UI and (from phase 2) the dev-only POST /dev/token sign-in.
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__CmuExploreDb: Host=postgres;Port=5432;Database=cmu_explore;Username=cmu_explore;Password=cmu_explore_dev # dev-only
+      Cors__AllowedOrigins__0: http://localhost:5173
+    ports:
+      - "8080:8080"
+
+volumes:
+  cmu-explore-pgdata:

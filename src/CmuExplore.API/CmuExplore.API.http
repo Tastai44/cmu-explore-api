@@ -1,0 +1,7 @@
+@baseUrl = http://localhost:5080
+
+### Health (API + database)
+GET {{baseUrl}}/health
+
+### OpenAPI document (Development only)
+GET {{baseUrl}}/openapi/v1.json

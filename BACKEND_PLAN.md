@@ -1,0 +1,231 @@
+# CMU Explore API: backend plan
+
+Status: **draft for review.** Nothing is built yet.
+
+The frontend (`project_end_cmu_community`) already talks to its data through one contract, `DataApi` in
+`src/data/api.ts`. Today a temporary IndexedDB store in the browser implements it. This repo builds the real server
+for that contract. The frontend then gets a new `src/data/http/` implementation and **no UI changes**.
+
+---
+
+## 1. Goals and non-goals
+
+**Goals**
+- A .NET 9 HTTP API that covers every method in `DataApi`, with the route already written next to each method in `api.ts`.
+- PostgreSQL in Docker for local development, then the same image and migrations in a hosted environment.
+- Every rule the browser store only pretended to enforce is enforced on the server:
+  - who can see a post
+  - only owners can edit or delete
+  - only admins can review reports
+  - the group host always stays a member
+  - cascading deletes
+- Supabase stays the sign-in provider. The API only verifies Supabase's tokens and never stores passwords.
+- Integration tests against a real Postgres.
+
+**Non-goals for now:** deployment (phase 8), push notifications, email, search engines, and any UI change beyond the
+data layer switch.
+
+---
+
+## 2. Stack
+
+I matched your JobTracker repo where possible, so both projects feel the same.
+
+| Concern | Choice | Why |
+|---|---|---|
+| Runtime | .NET 9 (SDK 9.0.306 is installed), `global.json` pinned | Same as JobTracker |
+| Layout | `Domain` / `Application` / `Infrastructure` / `API` + test projects | Same layering as JobTracker |
+| Endpoints | ASP.NET Core controllers, one per resource | JobTracker uses controllers |
+| Database | PostgreSQL 17 (Docker `postgres:17-alpine`) | Same as JobTracker. Supabase is also Postgres, so it's an easy hosting option later |
+| ORM | EF Core 9 + Npgsql, `EFCore.NamingConventions` (snake_case), code-first migrations | Same as JobTracker |
+| Validation | FluentValidation | Same as JobTracker |
+| Auth | `Microsoft.AspNetCore.Authentication.JwtBearer`, validating Supabase JWTs | Frontend already uses Supabase |
+| API docs | OpenAPI + Swagger UI (development only) | Same as JobTracker |
+| Live updates | Polling first, then SignalR (phase 7) | The `watch*` methods need push; polling gets us working sooner |
+| File storage | Behind an `IFileStorage` interface: local disk volume in dev, S3-compatible storage later | Keeps hosting choices open |
+| Tests | xUnit + `WebApplicationFactory` + Testcontainers.PostgreSql | Same as JobTracker |
+
+---
+
+## 3. Repository layout
+
+```
+cmu-explore-api/
+├─ src/
+│  ├─ CmuExplore.Domain/          entities, enums, domain rules (no EF, no ASP.NET)
+│  ├─ CmuExplore.Application/     use cases, DTOs that match the frontend interfaces, validators, authorization rules
+│  ├─ CmuExplore.Infrastructure/  EF DbContext, migrations, seed, file storage, Supabase token settings
+│  └─ CmuExplore.API/             controllers, auth setup, error handling, OpenAPI, SignalR hub (phase 7)
+├─ tests/
+│  ├─ CmuExplore.Application.Tests/
+│  └─ CmuExplore.API.IntegrationTests/  (Testcontainers Postgres)
+├─ docker-compose.yml             postgres (+ api) for local use
+├─ Dockerfile
+├─ .env.example                   every setting listed, no real values
+├─ global.json, .editorconfig, .gitignore
+├─ CLAUDE.md, README.md
+└─ BACKEND_PLAN.md                (this file)
+```
+
+---
+
+## 4. Local development with Docker
+
+```sh
+docker compose up -d postgres        # just the database, then: dotnet run --project src/CmuExplore.API
+docker compose up -d --build         # database + API on http://localhost:8080
+```
+
+- **Postgres:** port **5433** on the host. JobTracker already uses 5432, so both can run at once. Data lives in a named volume.
+- **Migrations:** run on startup in development (`Database__MigrateOnStartup=true`), or with `dotnet ef database update`.
+- **Seed data:** on an empty database in development, the API loads the same data as the frontend's `local/seed.ts`:
+  - 4 users, 5 posts, 1 event, 1 group, 2 chats, 1 notification, plus their images
+  - same ids (`seed-alice`, `seed-post-1` …), so screenshots and the QA checklist still apply
+- **CORS:** allows `http://localhost:5173`, the Vite dev server.
+- **Secrets:** local credentials in `docker-compose.yml` are marked dev-only. Real values only come from environment variables, all listed in `.env.example`.
+
+---
+
+## 5. Authentication
+
+**With Supabase configured (the normal path)**
+- The frontend sends `Authorization: Bearer <supabase access token>`.
+- The API validates it: issuer `https://<project>.supabase.co/auth/v1`, audience `authenticated`. Signing keys come from Supabase's JWKS endpoint, with the legacy HS256 JWT secret as a fallback setting.
+- The user id is the token's `sub`.
+- `ensureProfile()` moves to the server as `PUT /users/me`. It creates the profile on first sign-in and marks the user active. The API never trusts a `uid` from the request body; it always uses the token.
+
+**Local development without Supabase (decision needed, see §12)**
+- **Option A (recommended):** a dev-only token endpoint, `POST /dev/token { email }`.
+  - It signs a short-lived token for a seeded account with a local key.
+  - It only exists when `ASPNETCORE_ENVIRONMENT=Development`.
+  - The frontend's demo auth calls it, so the demo accounts (alice, bob, chai, admin / `password123`) keep working against the real API.
+- **Option B:** always use a real (free) Supabase project, even locally. Closer to production, but needs setup and internet before anything works.
+
+**Roles:** `users.role = 'admin'` is checked on the server for every report endpoint. A user can never change their own role through `PATCH /users/{id}`.
+
+---
+
+## 6. Data model (PostgreSQL)
+
+Today each record is one JSON document with lists inside it (likes, comments, members, messages…). In Postgres those
+lists become proper tables, so the server can check and count them. **The JSON the API returns keeps the exact
+shape of the frontend interfaces**, so `src/interface/*` doesn't change.
+
+| Table | Key columns | Replaces |
+|---|---|---|
+| `users` | `id` (text: Supabase UUID or seed id), `email` (unique), first/last name, username, `role`, faculty, year, about_me, instagram, profile_photo, cover_photo, `is_active`, `created_at` | `User` |
+| `friendships` | (`user_id`, `friend_id`), `created_at`. Both directions stored, as today | `User.friendList` |
+| `saved_posts` | (`user_id`, `post_id`), `saved_at` | `User.savedPosts` |
+| `posts` | `id`, `owner_id`, caption, `hashtag`, `status` (Public/Friend/Private), `photos text[]`, emoji, location, `group_id?`, `post_date date`, `created_at timestamptz` | `Post` |
+| `post_likes` | (`post_id`, `user_id`), `created_at` | `Post.likes` |
+| `post_comments` | `id`, `post_id`, `author_id`, text, `created_at`, `updated_at?` | `Post.comments` |
+| `post_shares` | `id`, `post_id`, `share_by`, `share_to`, `status`, `created_at` | `Post.shareUsers` |
+| `post_reports` | `id`, `post_id`, `reporter_id`, reason, `created_at` | `Post.reportPost` |
+| `post_participants` | (`post_id`, `user_id`) | `Post.participants` |
+| `events` (+ `event_interests`, `event_shares`, `event_reports`, `event_participants`) | same pattern; start/end as `timestamptz` plus the original date/time strings | `EventPost` |
+| `groups` + `group_members` | `id`, name, `host_id`, status, details, cover_photo, `created_at` | `IGroup` |
+| `conversations` | `id`, `kind` (direct/group), `group_id?`, `created_at`, `updated_at` | `Message`, `GroupMessage` |
+| `conversation_participants` | (`conversation_id`, `user_id`) | `participants` |
+| `messages` | `id`, `conversation_id`, `sender_id`, `receiver_id?`, text, emoji, `photos text[]`, `created_at` | `content[]` |
+| `notifications` | `id`, `content_id`, `content_type` (post/event), `action_message`, `action_by`, `action_to?`, `status`, **`source_id?`** (the comment/share/like id), `created_at` | `INoti` |
+| `notification_recipients` | (`notification_id`, `user_id`), `is_read` | `INoti.receiverId[]` + `isRead` |
+| `message_notifications` | unique (`sender_id`, `receiver_id`), conversation, last message, `is_read` | `IMessageNoti` |
+| `group_message_notifications` | unique (`sender_id`, `group_id`) + recipients | `IGroupMessageNoti` |
+| `files` | `name` (PK), content type, size, `storage_key`, `uploaded_by`, `created_at` | `files` store |
+
+Notes:
+- **Deletes cascade in the database:**
+  - deleting a post removes its likes, comments, shares, reports, notifications and saved entries
+  - deleting a group removes its posts, its chat and the chat's notifications
+  - this matches what the browser store does by hand today
+- **`source_id` on notifications** properly fixes the comment/share issue we fixed with a time-matching heuristic. Deleting a comment deletes exactly the notifications created from it.
+- **Read state per recipient:** today one `isRead` flag is shared by everyone a notification went to. Per-recipient rows fix that. The API returns `isRead` for the signed-in user.
+- **Dates:** the frontend stores some dates as display strings (`createAt` like "18/12/2026, 12:59:27", `date` as `M/D/YYYY`). The database stores real `timestamptz`/`date` values, and the API keeps returning the old fields in their old formats until the frontend moves to ISO everywhere.
+
+---
+
+## 7. API surface
+
+These are the routes already listed in `api.ts`. All of them require a signed-in user unless marked.
+
+| Area | Routes |
+|---|---|
+| Users | `GET /users?uids=&excludeUid=&sort=`, `GET/PATCH /users/{id}`, `PUT /users/me`, `POST /users/{id}/friends`, `DELETE /users/{id}/friends/{friendId}`, `PUT/DELETE /users/{id}/saved-posts/{postId}` |
+| Posts | `GET /posts?owner=&participant=&groupId=&hashTagTopic=&date=&dateFrom=&dateTo=`, `GET/POST/PATCH/DELETE /posts/{id}`, `POST /posts/{id}/likes`, `DELETE /posts/{id}/likes/{uid}`, `POST /posts/{id}/comments`, `PUT /posts/{id}/comments`, `POST /posts/{id}/shares`, `POST /posts/{id}/reports` |
+| Events | `GET /events?owner=&topic=&sort=`, CRUD, `POST /events/{id}/interests`, `/shares`, `/reports` |
+| Groups | `GET /groups?member=&hostId=`, CRUD, `POST /groups/{id}/members`, `DELETE /groups/{id}/members/{uid}` |
+| Chats | `GET /conversations/direct?participant=`, `POST /conversations/direct/messages`, `GET /groups/{id}/messages`, `POST /groups/{id}/messages`, `POST /groups/{id}/messages/participants` |
+| Notifications | `GET /notifications?receiverId=&contentId=`, `POST`, `PATCH /notifications/{id}`, `DELETE /notifications/{id}`, `DELETE /notifications?contentId=` |
+| Message notifications | `GET/PUT /message-notifications`, `GET/PUT /group-message-notifications` |
+| Files | `POST /files` (multipart), `GET /files` (list of URLs), `GET /files/{name}` (the image; can be public so `<img>` tags work without a token) |
+| System | `GET /health` (public), `POST /dev/token` (development only) |
+
+Conventions:
+- JSON is camelCase, matching the frontend interfaces. A missing record returns `404`, which the client maps to `undefined`.
+- Errors use RFC 7807 problem details (`{ title, status, detail, errors }`). The frontend already shows "Couldn't … Please try again".
+- **`PATCH` takes an allow-list per resource.** Today the generic `update(id, patch)` lets the browser overwrite anything, such as `likes`, `owner` or `userRole`. On the server, each resource accepts only its editable fields, and lists like likes and comments change only through their own sub-routes.
+- **Client-supplied ids** (the frontend's `newId()`) are accepted on create if they're well-formed and unused, so existing frontend code keeps working.
+
+---
+
+## 8. Authorization rules (enforced on the server)
+
+- **Viewing posts:** the `canSeePost` rule moves to the server. You see a post if it's yours, or it's Public, or it's
+  Friends-only and you're friends. Group posts follow the group's privacy. `GET /posts` filters with this rule, so private posts never reach the browser.
+- **Owners only:** edit and delete posts, events and groups. Only a comment's author can edit or delete it.
+- **Group host:** only the host edits the group, adds or removes members, and deletes it. The host can never be removed.
+- **Chats:** only participants can read or send in a conversation.
+- **Admins:** list reports, approve them (delete the content) or dismiss them.
+- **Notifications:** you only read and mark your own, and `actionBy` is always the caller.
+- **Profiles:** you edit only your own, and never `role`, `email` or `id`.
+- **Privacy:** `GET /users` returns public profile fields. Email is only returned to the user themselves and to admins.
+
+---
+
+## 9. Frontend changes (in the frontend repo)
+
+1. `src/data/http/`: implement `DataApi` with `fetch`.
+   - Base URL from `VITE_API_URL`; the bearer token from `useAuth()`'s session.
+   - `watch*` polls the matching `GET` (every few seconds, and right after this tab writes) until SignalR lands.
+2. `src/data/index.ts`: use the HTTP implementation when `VITE_API_URL` is set, otherwise the IndexedDB store. Same pattern as Supabase/demo auth today.
+3. `AuthProvider`: `ensureProfile()` calls `PUT /users/me`. Demo auth gets its token from `/dev/token` (if option A).
+4. `.env.example`: add `VITE_API_URL`. Update `CODEBASE_MAP.md`.
+5. Re-run the Phase 7 QA pass against the real API.
+
+---
+
+## 10. Phases
+
+Each phase ends with build + tests passing, a short report, and a commit message for you to commit.
+
+| Phase | Work | Done when |
+|---|---|---|
+| **0. Scaffold** | Solution and projects, `global.json`, docker-compose (Postgres), Dockerfile, health check, OpenAPI, CORS, problem-details errors, `.env.example`, README, CLAUDE.md, empty test projects | `docker compose up` gives a healthy API on :8080 and `GET /health` is OK |
+| **1. Database** | Entities, DbContext, constraints and cascades, first migration, dev seed matching `seed.ts` | Fresh volume → migrated, seeded database; tests check the cascades |
+| **2. Auth** | Supabase JWT validation, `/dev/token` (if A), `PUT /users/me`, current-user service, admin policy | Requests without a token get 401; with a token, the profile is created |
+| **3. Reads** | All `GET` routes with filters, sorting and server-side visibility | Each frontend screen's data matches what the browser store returns for the seed |
+| **4. Writes** | Create/update/delete, sub-routes (likes, comments, shares, reports, friends, saved, members, messages, notifications), allow-lists, authorization rules, cascades | Integration tests cover every rule in §8 |
+| **5. Files** | Upload, list and serve images; local disk in dev; size and type limits (images ≤ 10 MB; HEIC accepted) | Avatars, covers and post photos upload and show |
+| **6. Frontend switch** | `src/data/http`, polling `watch*`, auth token, env switch; full QA pass in the frontend | The whole app works against the API with no UI changes |
+| **7. Live updates** | SignalR hub sending "table X changed" events; the frontend re-fetches on them instead of polling | Two browsers see each other's posts and messages within a second |
+| **8. Deploy (later)** | Hosted Postgres, file storage, hosted API, CI workflow, production settings | Separate plan once 0-7 are done |
+
+---
+
+## 11. Risks
+
+- **Display-string dates.** Old date fields use locale strings that are hard to parse reliably. Mitigation: parse
+  the known formats while seeding, store real timestamps, and switch the frontend to ISO in phase 6.
+- **Whole-list comment updates** (`PUT /posts/{id}/comments`). Mitigation: the server only accepts changes to the caller's own comments. Later, add `PATCH/DELETE /posts/{id}/comments/{commentId}` and switch the frontend.
+- **Notifications are created by the browser today.** Mitigation: keep `POST /notifications`, but check the caller. A later step can have the server create them as a side effect of likes, comments and shares.
+- **`files.listUrls()` returns every image**, and the UI finds images by name. Fine at this size, but it grows with every upload. Later: return image URLs inside each record instead.
+- **Polling cost** before SignalR. Fine for a few users locally. SignalR replaces it in phase 7.
+
+---
+
+## 12. Decisions needed from you
+
+1. **Repo name and location:** `D:/Personal Projects/cmu-explore-api` (created, git initialised, nothing committed). OK?
+2. **GitHub remote:** the GitHub CLI isn't installed here. Do you want to create an empty repo on GitHub yourself and give me the URL, or keep it local for now?
+3. **Local sign-in:** option A (dev token endpoint, demo accounts keep working) or option B (real Supabase project from day one)? I recommend A.
+4. **Local file storage:** local disk volume (simplest, recommended), or MinIO in Docker (S3-compatible, closer to a hosted setup)?
