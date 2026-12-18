@@ -431,6 +431,9 @@ backplane), small free or low-cost tiers.
    runs from a local `docker run` against the production database (Render's shell is paid). A local rehearsal of the
    production settings (Production, migrate at startup, Supabase auth and S3) came up healthy, with dev sign-in and Swagger
    absent and CORS allowing the configured origin. Steps: README "Deploying to Render".
+   **First Render deploy:** exit status 139. Any unhandled startup exception crashes the Alpine image with a segmentation
+   fault, hiding the cause (here, the Supabase connection). Startup migration and the commands now log one hint
+   (`StartupFailure.Explain`: wrong password, wrong pooler host/user, unreachable) and exit with code 1. Tests: `StartupFailureTests`.
 4. Production settings: `ASPNETCORE_ENVIRONMENT=Production`, connection string, `Auth__Supabase__Url`,
    `Cors__AllowedOrigins__0` = the frontend URL, `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, storage settings, `Logging__Console__FormatterName=json`.
 5. Supabase dashboard (by you): Site URL and redirect URLs = the frontend URL; Google provider redirect.

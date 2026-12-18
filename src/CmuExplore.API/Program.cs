@@ -54,7 +54,16 @@ if (app.Environment.IsProduction() && CorsSetup.OnlyLocalOrigins(app.Configurati
 
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
-    await app.Services.MigrateDatabaseAsync();
+    try
+    {
+        await app.Services.MigrateDatabaseAsync();
+    }
+    catch (Exception ex)
+    {
+        // Exit cleanly with the cause: unhandled, the Alpine image would crash with exit code 139 instead.
+        app.Logger.LogCritical(ex, "Startup stopped: could not migrate the database. {Hint}", StartupFailure.Explain(ex));
+        return 1;
+    }
 }
 
 // The sample data (demo accounts, including an admin) must never reach a real deployment.
