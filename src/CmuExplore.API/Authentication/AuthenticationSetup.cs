@@ -50,6 +50,17 @@ public static class AuthenticationSetup
             .AddJwtBearer(options =>
             {
                 options.MapInboundClaims = false; // keep "sub", "email" and "user_metadata" as they are
+                options.Events = new JwtBearerEvents
+                {
+                    // Browsers can't set headers on WebSockets: the SignalR client sends the token in the query string.
+                    OnMessageReceived = context =>
+                    {
+                        if (context.HttpContext.Request.Path.StartsWithSegments(Realtime.ChangesHub.Path) &&
+                            context.Request.Query["access_token"] is { Count: > 0 } token)
+                            context.Token = token;
+                        return Task.CompletedTask;
+                    },
+                };
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidIssuers = issuers,

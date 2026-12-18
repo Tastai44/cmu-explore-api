@@ -37,6 +37,9 @@ builder.Services.AddFrontendCors(builder.Configuration);
 builder.Services.AddCmuExploreAuthentication(builder.Configuration, builder.Environment);
 
 builder.Services.AddApplication();
+// Live updates (phase 7): registered before AddInfrastructure, which only adds a no-op publisher when none exists.
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<CmuExplore.Application.Common.Interfaces.IChangePublisher, CmuExplore.API.Realtime.SignalRChangePublisher>();
 builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
@@ -82,6 +85,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<CmuExplore.API.Realtime.ChangesHub>(CmuExplore.API.Realtime.ChangesHub.Path);
 
 // 200 "Healthy" when the API is up and PostgreSQL answers; 503 "Unhealthy" otherwise.
 app.MapHealthChecks("/health", new HealthCheckOptions

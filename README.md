@@ -6,9 +6,9 @@ repo), so the frontend can switch from its temporary in-browser store to this AP
 
 The plan, the data model, the routes and the build phases are in [BACKEND_PLAN.md](BACKEND_PLAN.md).
 
-> **Status: phase 5 (files).** The API migrates and seeds PostgreSQL in development, validates Supabase tokens,
+> **Status: phases 0-5 and the server side of 7 (live updates).** The API migrates and seeds PostgreSQL in development, validates Supabase tokens,
 > has a dev-only sign-in for the demo accounts, serves every read and write route with its authorization rules, and
-> stores images (local folder or Docker volume).
+> stores images (local folder or Docker volume) and pushes "table changed" events over SignalR.
 
 ## Requirements
 
@@ -99,7 +99,10 @@ Write routes (the caller comes from the token; BACKEND_PLAN.md §8 lists who may
 | Notifications | `POST /api/notifications`, `PATCH`/`DELETE /api/notifications/{id}`, `DELETE /api/notifications?contentId=`, `PUT /api/message-notifications`, `PATCH /api/message-notifications/{id}`, `PUT /api/group-message-notifications`, `PATCH /api/group-message-notifications/{id}` |
 
 Files: `POST /api/files` (multipart `name` + `file`; JPEG, PNG, GIF, WebP or HEIC up to 10 MB; replace only your own),
-`GET /api/files` (the image URLs) and `GET /api/files/{name}` (**public**, so `<img>` works). Routes are under
+`GET /api/files` (the image URLs) and `GET /api/files/{name}` (**public**, so `<img>` works).
+
+Live updates: a SignalR hub at `/api/hubs/changes` (token in the `Authorization` header or `?access_token=`) sends
+`changed(tables)` after every write, e.g. `["posts"]`; clients re-fetch those tables. Routes are under
 `/api`; see BACKEND_PLAN.md §7.
 
 ## Configuration

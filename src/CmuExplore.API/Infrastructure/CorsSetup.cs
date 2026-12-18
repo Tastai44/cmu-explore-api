@@ -16,6 +16,8 @@ public static class CorsSetup
             .WithOrigins(origins)
             .AllowAnyHeader()
             .AllowAnyMethod()
+            // The SignalR browser client sends credentials by default. No cookies are used: auth is the bearer token.
+            .AllowCredentials()
             .SetPreflightMaxAge(TimeSpan.FromMinutes(10))));
     }
 }

@@ -58,6 +58,9 @@ Postgres for this repo is on host port **5433**; JobTracker's uses 5432. Leave o
 - Endpoints are ASP.NET Core controllers, one per resource, in `src/CmuExplore.API/Controllers`.
 - **Files:** `Application/Files` (`IFileService`, `IFileStorage`, image sniffing), `Infrastructure/Storage` (local disk).
   `GET /api/files/{name}` is the only anonymous resource route. File names must stay URL-safe (`StoredFile.IsValidName`).
+- **Live updates:** `ChangePublishingInterceptor` (Infrastructure) maps saved entities to the frontend's table names and
+  publishes them through `IChangePublisher` (`API/Realtime`, SignalR hub `/api/hubs/changes`). A new entity type needs
+  a line in its `TablesFor` switch, including the tables its database cascades reach.
 - Swagger UI and the OpenAPI document exist in Development only. `/api/dev/token` (phase 2) exists in Development
   only. The seed never runs in Production.
 

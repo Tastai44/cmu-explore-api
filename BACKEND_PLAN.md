@@ -1,6 +1,6 @@
 # CMU Explore API: backend plan
 
-Status: **agreed; being built phase by phase.** Phases 0-5 are done. Changes made while building are marked "As built".
+Status: **agreed; being built phase by phase.** Phases 0-5 and the server side of phase 7 are done; phase 6 (and the frontend half of 7) need the frontend repo, phase 8 has its own plan. Changes made while building are marked "As built".
 
 The frontend (`project_end_cmu_community`) already talks to its data through one contract, `DataApi` in
 `src/data/api.ts`. Today a temporary IndexedDB store in the browser implements it. This repo builds the real server
@@ -257,6 +257,21 @@ Conventions:
 - Replacing a name is allowed for its uploader or an admin (`403` otherwise), so nobody overwrites another user's
   photo. Seed images have no uploader, so only admins can replace them.
 - The seeder writes any missing seed image on every start in Development, so a fresh volume gets them back.
+
+**As built (phase 7, server side only):**
+- SignalR hub at **`/api/hubs/changes`** (under `/api` like the other routes). Signed-in clients receive
+  `changed(tables: string[])` after every successful write, with the frontend's table names (`users`, `posts`,
+  `events`, `groups`, `notifications`, `messages`, `groupMessages`, `messageNotifications`,
+  `groupMessageNotifications`) plus `files`. No data is sent: clients re-fetch through the API, which applies the
+  visibility rules, so a change to a private post only says "posts changed".
+- An EF Core `SaveChangesInterceptor` works out the tables from what was saved, including the ones database cascades
+  reach (deleting a group also reports `posts`, `notifications`, `users`, `groupMessages`,
+  `groupMessageNotifications`). A failed publish is logged and never fails the write.
+- Browsers pass the token as `?access_token=` (WebSockets can't send headers); only the hub path reads it. CORS now
+  allows credentials because the SignalR browser client sends them by default (no cookies are used).
+- Not done here: the frontend part (connect with `@microsoft/signalr`, re-fetch on `changed` instead of polling),
+  which needs the frontend repo, like Phase 6. One API instance is assumed; several instances would need a SignalR
+  backplane (Redis or Azure SignalR), noted for Phase 8.
 
 ---
 

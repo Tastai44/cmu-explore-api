@@ -23,7 +23,9 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException(
                 $"Connection string '{ConnectionStringName}' is not configured. Set ConnectionStrings__{ConnectionStringName}.");
 
-        services.AddDbContext<ApplicationDbContext>(options => options
+        services.TryAddSingleton<IChangePublisher, NullChangePublisher>();
+        services.AddScoped<ChangePublishingInterceptor>();
+        services.AddDbContext<ApplicationDbContext>((sp, options) => options
             .UseNpgsql(connectionString, npgsql =>
             {
                 npgsql.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName);
@@ -31,7 +33,8 @@ public static class DependencyInjection
                 // Aggregates load several child collections; split queries avoid a cartesian join.
                 npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
             })
-            .UseSnakeCaseNamingConvention());
+            .UseSnakeCaseNamingConvention()
+            .AddInterceptors(sp.GetRequiredService<ChangePublishingInterceptor>()));
 
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
 
