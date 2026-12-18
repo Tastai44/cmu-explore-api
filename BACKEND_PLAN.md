@@ -423,8 +423,14 @@ backplane), small free or low-cost tiers.
    (the bucket refuses the SVG samples). Tests (`Storage/S3FileStorageTests`) run against SeaweedFS in Testcontainers
    with an access key, because MinIO no longer publishes images; they include a wrong-secret check and an API upload
    and download through the bucket. Compose reads `STORAGE_PROVIDER` and `STORAGE_S3_*` from the gitignored `.env`.
-3. A deploy workflow (image to GHCR, deploy hook) and the host's config file (`render.yaml` or `fly.toml` …), with every
-   secret as a host secret.
+3. **Done (as built): Render.** `render.yaml` (Blueprint): a Docker web service, Singapore, free plan, `autoDeployTrigger:
+   checksPass` (Render deploys `main` after GitHub Actions CI passes, so no separate deploy workflow or registry),
+   `/health` health check, `PORT=8080`, forwarded headers, JSON logs; secrets are `sync: false` (entered in Render).
+   **Deviation:** free instances have no pre-deploy command, so production uses `Database__MigrateOnStartup=true`
+   (one instance; paid plans can switch to `preDeployCommand: dotnet CmuExplore.API.dll migrate`), and `grant-admin`
+   runs from a local `docker run` against the production database (Render's shell is paid). A local rehearsal of the
+   production settings (Production, migrate at startup, Supabase auth and S3) came up healthy, with dev sign-in and Swagger
+   absent and CORS allowing the configured origin. Steps: README "Deploying to Render".
 4. Production settings: `ASPNETCORE_ENVIRONMENT=Production`, connection string, `Auth__Supabase__Url`,
    `Cors__AllowedOrigins__0` = the frontend URL, `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, storage settings, `Logging__Console__FormatterName=json`.
 5. Supabase dashboard (by you): Site URL and redirect URLs = the frontend URL; Google provider redirect.

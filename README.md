@@ -182,4 +182,39 @@ docker run --rm --env-file prod.env <image> grant-admin you@cmu.ac.th
 
 `.github/workflows/ci.yml` restores, builds with warnings as errors, runs every test (Testcontainers uses the runner's
 Docker) and builds the image, on pushes to `main` and on pull requests. It starts running once the repo is pushed to GitHub.
-Deployment is planned in BACKEND_PLAN.md §13.
+Deployment: see "Deploying to Render" below and BACKEND_PLAN.md §13.
+
+## Deploying to Render
+
+`render.yaml` is a Render Blueprint: one Docker web service (`cmu-explore-api`, Singapore, free plan) that deploys `main`
+after CI passes, with `/health` as its health check. Secrets are entered in Render, never committed.
+
+1. **Push** `main` to GitHub (CI must exist there for "deploy after checks pass").
+2. **Supabase:** in the dashboard, click **Connect** and copy the **Session pooler** details (port 5432). Write them as
+   `Host=aws-0-<region>.pooler.supabase.com;Port=5432;Database=postgres;Username=postgres.<ref>;Password=<db password>;SSL Mode=Require`.
+3. **Render:** sign in with GitHub, then **New > Blueprint** and pick this repo. Fill in the values Render asks for:
+
+   | Variable | Value |
+   |---|---|
+   | `ConnectionStrings__CmuExploreDb` | the connection string from step 2 |
+   | `Auth__Supabase__Url` | `https://<ref>.supabase.co` |
+   | `Cors__AllowedOrigins__0` | the deployed frontend's origin (`http://localhost:5173` until it exists) |
+   | `Storage__S3__ServiceUrl`, `Storage__S3__Region` | Supabase: Storage > Settings > S3 Connection |
+   | `Storage__S3__AccessKeyId`, `Storage__S3__SecretAccessKey` | a Supabase S3 access key (create a separate one for production) |
+
+4. **First deploy:** Render builds the image and starts it; the API applies the migrations to the empty Supabase
+   database at startup. Check `https://cmu-explore-api.onrender.com/health` → `Healthy` (the URL is on the service page).
+5. **First admin:** sign in once through the deployed frontend, then run the command from your machine against the
+   production database (Render's shell is a paid feature):
+   ```sh
+   docker run --rm -e ASPNETCORE_ENVIRONMENT=Production -e Auth__Supabase__Url=https://<ref>.supabase.co \
+     -e ConnectionStrings__CmuExploreDb="<connection string>" cmu-explore-api:local grant-admin you@example.com
+   ```
+6. **Frontend:** build it with `VITE_API_URL=https://cmu-explore-api.onrender.com/api` (plus the `VITE_SUPABASE_*` values),
+   set `Cors__AllowedOrigins__0` to its URL, and add that URL to Supabase's Site URL / Redirect URLs.
+
+Free plan notes: the service sleeps after 15 minutes without traffic (the next request waits about a minute, and live
+updates reconnect after it); there is no pre-deploy step, so `Database__MigrateOnStartup=true`. On a paid plan, set it to
+`false` and add `preDeployCommand: dotnet CmuExplore.API.dll migrate` in `render.yaml`. Production logs say once
+"Failed to determine the https port" and warn about Data Protection keys: both are harmless (Render handles HTTPS; the
+API uses no cookies).

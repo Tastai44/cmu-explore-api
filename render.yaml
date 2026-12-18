@@ -1,0 +1,55 @@
+# Render Blueprint for the CMU Explore API (https://render.com/docs/blueprint-spec).
+# Dashboard: New > Blueprint > this repo. Render builds the Dockerfile and deploys main after CI passes.
+# Values marked "sync: false" are secrets or project-specific: Render asks for them when the Blueprint is created,
+# and they live only in Render, never in this file.
+services:
+  - type: web
+    name: cmu-explore-api
+    runtime: docker
+    region: singapore
+    plan: free # sleeps after 15 min without traffic (first request then takes ~1 min); starter keeps it awake
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health # 200 only when PostgreSQL answers too
+    autoDeployTrigger: checksPass # deploy a push to main only after GitHub Actions CI passes
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      # The image listens on 8080 (ASPNETCORE_HTTP_PORTS); PORT tells Render where to send traffic.
+      - key: PORT
+        value: "8080"
+      # Render terminates HTTPS in front of the container: trust its X-Forwarded-* headers (https image links).
+      - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
+        value: "true"
+      - key: Logging__Console__FormatterName
+        value: json
+      # Free instances can't run a pre-deploy command, so migrations run at startup (one instance: safe).
+      # On a paid plan, set this to "false" and add:  preDeployCommand: dotnet CmuExplore.API.dll migrate
+      - key: Database__MigrateOnStartup
+        value: "true"
+
+      # Supabase Postgres, session pooler (port 5432), in Npgsql format:
+      # Host=aws-0-<region>.pooler.supabase.com;Port=5432;Database=postgres;Username=postgres.<ref>;Password=<password>;SSL Mode=Require
+      - key: ConnectionStrings__CmuExploreDb
+        sync: false
+      # https://<ref>.supabase.co
+      - key: Auth__Supabase__Url
+        sync: false
+      # The deployed frontend's origin, e.g. https://cmu-explore.onrender.com (add more with __1, __2 …)
+      - key: Cors__AllowedOrigins__0
+        sync: false
+
+      # Images in Supabase Storage (Storage > Settings > S3 Connection).
+      - key: Storage__Provider
+        value: S3
+      - key: Storage__S3__ServiceUrl
+        sync: false
+      - key: Storage__S3__Region
+        sync: false
+      - key: Storage__S3__Bucket
+        value: cmu-explore-files
+      - key: Storage__S3__AccessKeyId
+        sync: false
+      - key: Storage__S3__SecretAccessKey
+        sync: false
