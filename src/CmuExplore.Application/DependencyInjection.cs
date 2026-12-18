@@ -34,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<IGroupCommands, GroupCommands>();
         services.AddScoped<IChatCommands, ChatCommands>();
         services.AddScoped<INotificationCommands, NotificationCommands>();
+        services.AddScoped<Files.IFileService, Files.FileService>();
         return services;
     }
 }

@@ -16,6 +16,7 @@ public interface IApplicationDbContext
     DbSet<Notification> Notifications { get; }
     DbSet<MessageNotification> MessageNotifications { get; }
     DbSet<GroupMessageNotification> GroupMessageNotifications { get; }
+    DbSet<StoredFile> Files { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

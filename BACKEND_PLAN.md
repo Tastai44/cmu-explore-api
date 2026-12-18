@@ -1,6 +1,6 @@
 # CMU Explore API: backend plan
 
-Status: **agreed; being built phase by phase.** Phases 0-4 are done. Changes made while building are marked "As built".
+Status: **agreed; being built phase by phase.** Phases 0-5 are done. Changes made while building are marked "As built".
 
 The frontend (`project_end_cmu_community`) already talks to its data through one contract, `DataApi` in
 `src/data/api.ts`. Today a temporary IndexedDB store in the browser implements it. This repo builds the real server
@@ -241,6 +241,22 @@ Conventions:
   comment or share deletes its notification.
 - Notification recipients that aren't users (a group id from a share to a group) are skipped, so, as in the browser
   store, nobody is notified for them.
+
+**As built (phase 5, files):**
+- `POST /api/files` (multipart fields `name` and `file`) answers `204`; `GET /api/files` lists absolute URLs ending in
+  `/api/files/{name}` (base from the request, or `Storage__PublicBaseUrl` behind a proxy); `GET /api/files/{name}`
+  is public so `<img>` works, with `ETag`/`Last-Modified`, `nosniff` and a sandboxing CSP.
+- A `files` table (`name` PK, `content_type`, `size_bytes`, `uploaded_by_id` → users `RESTRICT`, timestamps; migration
+  `AddFiles`) records each image; the bytes are in `IFileStorage` (`LocalDiskFileStorage`, a folder on the
+  `cmu-explore-files` volume in compose). A cloud implementation is phase 8.
+- Accepted: JPEG, PNG, GIF, WebP, HEIC/HEIF up to 10 MB, recognised from the bytes (the declared type is ignored).
+  SVG uploads are refused (scripts); the seed SVGs are written by the seeder.
+- Names go into URLs unencoded, so they must be URL-safe: letters, digits and `. _ - ( ) ~ +`, starting with a
+  letter or digit (`400` otherwise). The frontend names files `post_{uid}{original name without spaces}`: the
+  Phase 6 client should drop other characters (non-ASCII names, for example) before uploading.
+- Replacing a name is allowed for its uploader or an admin (`403` otherwise), so nobody overwrites another user's
+  photo. Seed images have no uploader, so only admins can replace them.
+- The seeder writes any missing seed image on every start in Development, so a fresh volume gets them back.
 
 ---
 

@@ -26,6 +26,9 @@ ENV ASPNETCORE_HTTP_PORTS=8080 \
 
 COPY --from=build /app .
 
+# Image storage (Storage__LocalPath); owned by the app user so a fresh named volume is writable.
+RUN mkdir -p /app/data/files && chown -R $APP_UID /app/data
+
 # The non-root user that the .NET images provide.
 USER $APP_UID
 EXPOSE 8080

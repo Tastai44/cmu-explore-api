@@ -28,6 +28,9 @@ public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncL
 
     public string ConnectionString => _postgres.GetConnectionString();
 
+    /// <summary>A throwaway image folder for this test run.</summary>
+    public string StoragePath { get; } = Path.Combine(Path.GetTempPath(), "cmu-explore-tests", Guid.NewGuid().ToString("N"));
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -37,6 +40,7 @@ public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncL
         builder.UseSetting("Auth:Supabase:Url", TestTokens.SupabaseUrl);
         builder.UseSetting("Auth:Supabase:JwtSecret", TestTokens.LegacySecret);
         builder.UseSetting("Auth:DevToken:SigningKey", TestTokens.DevSigningKey);
+        builder.UseSetting("Storage:LocalPath", StoragePath);
 
         builder.ConfigureTestServices(services =>
         {
@@ -70,6 +74,8 @@ public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncL
     {
         await base.DisposeAsync();
         await _postgres.DisposeAsync();
+        if (Directory.Exists(StoragePath))
+            Directory.Delete(StoragePath, recursive: true);
     }
 }
 

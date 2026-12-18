@@ -5,6 +5,9 @@
 .env.*
 !.env.example
 
+# Local image storage (Storage__LocalPath)
+data/files/
+
 # Test results
 TestResults/
 

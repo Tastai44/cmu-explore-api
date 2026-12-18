@@ -19,7 +19,7 @@ docker compose up -d postgres                # database only, on localhost:5433
 dotnet run --project src/CmuExplore.API      # http://localhost:5080 (Development: migrates, seeds, Swagger at /swagger)
 docker compose up -d --build                 # database + API on http://localhost:8080
 curl http://localhost:8080/health            # -> Healthy
-docker compose down                          # stop (add -v to delete the database volume and reseed next time)
+docker compose down                          # stop (add -v to delete the database and image volumes and reseed)
 
 # Migrations (dotnet tool restore once). The app runs in Development so it finds the dev connection string.
 dotnet ef migrations add <Name> --project src/CmuExplore.Infrastructure --startup-project src/CmuExplore.API --output-dir Persistence/Migrations -- --environment Development
@@ -56,6 +56,8 @@ Postgres for this repo is on host port **5433**; JobTracker's uses 5432. Leave o
   `ConflictException` (409) from `Application/Common/Exceptions`; `GlobalExceptionHandler` maps them. A missing
   record is 404 (the client maps it to `undefined`).
 - Endpoints are ASP.NET Core controllers, one per resource, in `src/CmuExplore.API/Controllers`.
+- **Files:** `Application/Files` (`IFileService`, `IFileStorage`, image sniffing), `Infrastructure/Storage` (local disk).
+  `GET /api/files/{name}` is the only anonymous resource route. File names must stay URL-safe (`StoredFile.IsValidName`).
 - Swagger UI and the OpenAPI document exist in Development only. `/api/dev/token` (phase 2) exists in Development
   only. The seed never runs in Production.
 

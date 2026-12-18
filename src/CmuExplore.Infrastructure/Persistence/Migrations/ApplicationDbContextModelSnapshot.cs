@@ -1022,6 +1022,48 @@ namespace CmuExplore.Infrastructure.Persistence.Migrations
                     b.ToTable("saved_posts", (string)null);
                 });
 
+            modelBuilder.Entity("CmuExplore.Domain.Entities.StoredFile", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<string>("UploadedById")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("uploaded_by_id");
+
+                    b.HasKey("Name")
+                        .HasName("pk_files");
+
+                    b.HasIndex("UploadedById")
+                        .HasDatabaseName("ix_files_uploaded_by_id");
+
+                    b.ToTable("files", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_files_size_bytes", "size_bytes BETWEEN 0 AND 10485760");
+                        });
+                });
+
             modelBuilder.Entity("CmuExplore.Domain.Entities.User", b =>
                 {
                     b.Property<string>("Id")
@@ -1499,6 +1541,15 @@ namespace CmuExplore.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_saved_posts_users_user_id");
+                });
+
+            modelBuilder.Entity("CmuExplore.Domain.Entities.StoredFile", b =>
+                {
+                    b.HasOne("CmuExplore.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_files_users_uploaded_by_id");
                 });
 
             modelBuilder.Entity("CmuExplore.Domain.Entities.Conversation", b =>

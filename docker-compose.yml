@@ -38,10 +38,14 @@ services:
       Database__MigrateOnStartup: "true"
       Database__SeedOnStartup: "true"  # loads the sample data into an empty database
       Auth__DevToken__SigningKey: dev-only-cmu-explore-token-signing-key-not-a-secret-0001 # dev-only
+      Storage__LocalPath: /app/data/files  # the cmu-explore-files volume
       # Optional: also accept real Supabase tokens locally.
       # Auth__Supabase__Url: https://<project>.supabase.co
     ports:
       - "8080:8080"
+    volumes:
+      - cmu-explore-files:/app/data/files
 
 volumes:
   cmu-explore-pgdata:
+  cmu-explore-files:

@@ -1,3 +1,4 @@
+using CmuExplore.Application.Files;
 using CmuExplore.Domain.Entities;
 using CmuExplore.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -8,10 +9,10 @@ namespace CmuExplore.Infrastructure.Persistence.Seed;
 /// <summary>
 /// The frontend's sample data (<c>src/data/local/seed.ts</c>) with the same ids, so screenshots and the QA checklist
 /// still apply: 4 users, 5 posts, 1 event, 1 group, a direct chat, a group chat and 1 notification. Times are relative
-/// to when the seed runs, as in the frontend. Runs only on a database with no users. The seed's images are added in
-/// phase 5, with file storage.
+/// to when the seed runs, as in the frontend. Runs only on a database with no users. The seed's images are written to
+/// file storage every time it runs (when missing), so a fresh storage folder gets them back.
 /// </summary>
-public sealed class DevelopmentSeeder(ApplicationDbContext db, TimeProvider clock, ILogger<DevelopmentSeeder> logger)
+public sealed class DevelopmentSeeder(ApplicationDbContext db, IFileStorage storage, TimeProvider clock, ILogger<DevelopmentSeeder> logger)
 {
     /// <summary>The demo accounts (the frontend's <c>SEED_ACCOUNTS</c>).</summary>
     public static readonly IReadOnlyList<(string Id, string Email)> Accounts =
@@ -27,6 +28,8 @@ public sealed class DevelopmentSeeder(ApplicationDbContext db, TimeProvider cloc
 
     public async Task<bool> SeedAsync(CancellationToken cancellationToken = default)
     {
+        await EnsureSeedImagesAsync(cancellationToken);
+
         if (await db.Users.AnyAsync(cancellationToken))
         {
             logger.LogInformation("Database already has users; skipping the development seed.");
@@ -127,6 +130,23 @@ public sealed class DevelopmentSeeder(ApplicationDbContext db, TimeProvider cloc
         user.UpdateProfile(firstName.ToLowerInvariant(), firstName, lastName, faculty, "3", $"Hi, I'm {firstName}!", "");
         user.SetPhotos($"{id}_avatar.svg", "seed_cover.svg");
         return user;
+    }
+
+    /// <summary>Writes any missing seed image and its <c>files</c> row (uploaded by nobody, so only admins can replace them).</summary>
+    private async Task EnsureSeedImagesAsync(CancellationToken cancellationToken)
+    {
+        var known = await db.Files.Select(f => f.Name).ToListAsync(cancellationToken);
+        var now = clock.GetUtcNow().UtcDateTime;
+        foreach (var (name, svg) in SeedImages.All)
+        {
+            var bytes = SeedImages.Bytes(svg);
+            if (!await storage.ExistsAsync(name, cancellationToken))
+                await storage.WriteAsync(name, new MemoryStream(bytes), cancellationToken);
+            if (!known.Contains(name))
+                db.Files.Add(StoredFile.Create(name, SeedImages.ContentType, bytes.Length, uploadedById: null, now));
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     private static TimeZoneInfo FindBangkok()

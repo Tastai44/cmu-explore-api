@@ -6,8 +6,9 @@ repo), so the frontend can switch from its temporary in-browser store to this AP
 
 The plan, the data model, the routes and the build phases are in [BACKEND_PLAN.md](BACKEND_PLAN.md).
 
-> **Status: phase 4 (writes).** The API migrates and seeds PostgreSQL in development, validates Supabase tokens,
-> has a dev-only sign-in for the demo accounts, and serves every read and write route with its authorization rules. Files come in phase 5.
+> **Status: phase 5 (files).** The API migrates and seeds PostgreSQL in development, validates Supabase tokens,
+> has a dev-only sign-in for the demo accounts, serves every read and write route with its authorization rules, and
+> stores images (local folder or Docker volume).
 
 ## Requirements
 
@@ -40,7 +41,7 @@ dotnet run --project src/CmuExplore.API   # http://localhost:5080, Swagger UI at
 
 ```sh
 docker compose down        # keeps the database volume
-docker compose down -v     # also deletes the database volume (the next start migrates and seeds it again)
+docker compose down -v     # also deletes the database and image volumes (the next start migrates and seeds again)
 ```
 
 ## Database
@@ -97,7 +98,8 @@ Write routes (the caller comes from the token; BACKEND_PLAN.md §8 lists who may
 | Chats | `POST /api/conversations/direct/messages` `{ receiverId, content }` |
 | Notifications | `POST /api/notifications`, `PATCH`/`DELETE /api/notifications/{id}`, `DELETE /api/notifications?contentId=`, `PUT /api/message-notifications`, `PATCH /api/message-notifications/{id}`, `PUT /api/group-message-notifications`, `PATCH /api/group-message-notifications/{id}` |
 
-Files (phase 5) come later, under
+Files: `POST /api/files` (multipart `name` + `file`; JPEG, PNG, GIF, WebP or HEIC up to 10 MB; replace only your own),
+`GET /api/files` (the image URLs) and `GET /api/files/{name}` (**public**, so `<img>` works). Routes are under
 `/api`; see BACKEND_PLAN.md §7.
 
 ## Configuration
@@ -118,6 +120,8 @@ nothing secret is committed. The only credentials in the repo are the local dev-
 | `Auth__Supabase__Audience` | `authenticated` | Expected token audience |
 | `Auth__DevToken__SigningKey` | dev-only value (Development only) | Signs `/api/dev/token` tokens; ignored elsewhere |
 | `Auth__DevToken__LifetimeMinutes` | `60` | Dev token lifetime |
+| `Storage__LocalPath` | `data/files` (`/app/data/files` in compose) | Folder for uploaded images; relative to the content root |
+| `Storage__PublicBaseUrl` | empty (from the request) | Base URL for image links in `GET /api/files`, when behind a proxy |
 
 ## Errors
 
