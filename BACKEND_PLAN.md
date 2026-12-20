@@ -1,6 +1,6 @@
 # CMU Explore API: backend plan
 
-Status: **agreed; being built phase by phase.** Phases 0-7 are done (the frontend parts of 6 and 7 are in the frontend repo, branch `feature/http-data-api`); phase 8 is planned in §13 (8a done, 8b waits on hosting decisions). Changes made while building are marked "As built".
+Status: **built and deployed.** Phases 0-8 are done (the frontend parts of 6 and 7 are merged into the frontend repo's `main`); the API runs on Render and the frontend is hosted (§13). Possible next steps are in §14. Changes made while building are marked "As built".
 
 The frontend (`project_end_cmu_community`) already talks to its data through one contract, `DataApi` in
 `src/data/api.ts`. Today a temporary IndexedDB store in the browser implements it. This repo builds the real server
@@ -358,7 +358,7 @@ Each phase ends with build + tests passing, a short report, and a commit message
 | **5. Files** | Upload, list and serve images; local disk in dev; size and type limits (images ≤ 10 MB; HEIC accepted) | Avatars, covers and post photos upload and show |
 | **6. Frontend switch** | `src/data/http`, polling `watch*`, auth token, env switch; full QA pass in the frontend | The whole app works against the API with no UI changes |
 | **7. Live updates** | SignalR hub sending "table X changed" events; the frontend re-fetches on them instead of polling | Two browsers see each other's posts and messages within a second |
-| **8. Deploy** | Hosted Postgres, file storage, hosted API, CI workflow, production settings | Planned in §13: 8a (host-neutral) done; 8b waits on the hosting decisions |
+| **8. Deploy** | Hosted Postgres, file storage, hosted API, CI workflow, production settings | Done (§13): API on Render, database and images on Supabase, frontend hosted |
 
 ---
 
@@ -373,12 +373,12 @@ Each phase ends with build + tests passing, a short report, and a commit message
 
 ---
 
-## 12. Decisions needed from you
+## 12. Decisions (made)
 
-1. **Repo name and location:** `D:/Personal Projects/cmu-explore-api` (created, git initialised, nothing committed). OK?
-2. **GitHub remote:** the GitHub CLI isn't installed here. Do you want to create an empty repo on GitHub yourself and give me the URL, or keep it local for now?
-3. **Local sign-in:** option A (dev token endpoint, demo accounts keep working) or option B (real Supabase project from day one)? I recommend A.
-4. **Local file storage:** local disk volume (simplest, recommended), or MinIO in Docker (S3-compatible, closer to a hosted setup)?
+1. **Repo name and location:** `D:/Personal Projects/cmu-explore-api`.
+2. **GitHub remote:** `github.com/Tastai44/cmu-explore-api` (frontend: `github.com/Tastai44/project_end_cmu_community`).
+3. **Local sign-in:** option A, the Development-only `/api/dev/token`; production uses Supabase tokens.
+4. **Local file storage:** a local disk volume; production uses Supabase Storage through S3 (§13, 8b).
 
 ---
 
@@ -412,9 +412,9 @@ backplane), small free or low-cost tiers.
 | Frontend | **Static hosting** (Vercel, Netlify or Cloudflare Pages) with `VITE_API_URL` and the `VITE_SUPABASE_*` values, SPA fallback to `index.html` | Same host as the API |
 | CI/CD | GitHub Actions: CI on every push (done); on `main`, push the image to GitHub Container Registry and trigger the host's deploy | The host's own Git integration |
 
-### 8b. After the decisions (to do)
+### 8b. Hosting (done)
 
-1. Push the repo to GitHub (needs the remote, §12.2) so CI runs.
+1. **Done:** the repo is on GitHub (§12.2) and CI runs on every push.
 2. **Done (as built):** images can live in Supabase Storage. `Storage:Provider` = `Local` (default) or `S3`;
    `Infrastructure/Storage/S3FileStorage.cs` (AWSSDK.S3 **4.0**: 4.1 pulls System.IO.Hashing 11, which warns on net9.0)
    uses path-style addressing, plain (not aws-chunked) uploads and checksums only when required, which S3-compatible
@@ -434,17 +434,30 @@ backplane), small free or low-cost tiers.
    **First Render deploy:** exit status 139. Any unhandled startup exception crashes the Alpine image with a segmentation
    fault, hiding the cause (here, the Supabase connection). Startup migration and the commands now log one hint
    (`StartupFailure.Explain`: wrong password, wrong pooler host/user, unreachable) and exit with code 1. Tests: `StartupFailureTests`.
-4. Production settings: `ASPNETCORE_ENVIRONMENT=Production`, connection string, `Auth__Supabase__Url`,
+4. **Done (by you, in Render):** production settings: `ASPNETCORE_ENVIRONMENT=Production`, connection string, `Auth__Supabase__Url`,
    `Cors__AllowedOrigins__0` = the frontend URL, `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, storage settings, `Logging__Console__FormatterName=json`.
-5. Supabase dashboard (by you): Site URL and redirect URLs = the frontend URL; Google provider redirect.
-6. First deploy: `migrate`, start, `/health`, sign in, `grant-admin` for the first admin, then a smoke test of the main
-   screens and live updates.
+5. **Done (by you):** Supabase dashboard: Site URL and redirect URLs = the frontend URL; Google provider redirect.
+6. **Done (by you, 2026-12-20):** the API is deployed on Render and the frontend on static hosting, with `VITE_API_URL`
+   pointing at the API. Admins come from `grant-admin <email>` (README "Deploying to Render"); production never seeds.
 
-### Decisions needed (8b)
+### Decisions (8b, made)
 
-1. Database host (recommended: Supabase Postgres).
-2. Image storage: object storage (recommended: Supabase Storage via S3) or a disk on the API host.
-3. API host: Render, Fly.io, Azure Container Apps, or another.
-4. GitHub remote for this repo (and whether the frontend gets the same CI).
+1. Database host: Supabase PostgreSQL (session pooler, `SSL Mode=Require`).
+2. Image storage: Supabase Storage through its S3-compatible endpoint (`Storage:Provider=S3`).
+3. API host: Render (Blueprint `render.yaml`, free plan).
+4. GitHub remote: see §12.2. CI for the frontend repo is still open (§14).
 
 Creating accounts, projects, secrets and DNS on these services is done by you; Claude writes the code and config.
+
+---
+
+## 14. Possible next steps (not planned)
+
+None of these block the deployed app. They come from §11 and §13.
+
+- Per-comment routes (`PATCH`/`DELETE /posts/{id}/comments/{commentId}`) to replace the whole-list `PUT /posts/{id}/comments`.
+- Create notifications on the server as a side effect of likes, comments and shares, instead of `POST /notifications` from the browser.
+- Return image URLs inside each record instead of `files.listUrls()` returning every image.
+- A CI workflow for the frontend repo.
+- If the API ever runs more than one instance: a SignalR backplane, and `migrate` as a pre-deploy command instead of
+  migrating at startup (paid Render plans).
